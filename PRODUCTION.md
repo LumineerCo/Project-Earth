@@ -1,10 +1,72 @@
 # Project Earth • The First Crossing
 
+**LumineerCo | Production record 02 | 13 December 2026 | Offline 3D alpha 0.2.0**
+
+[Player controls](PLAYER-GUIDE.md) · [Art sources](ART-CREDITS.md) · [Build fingerprints](docs/SHA256SUMS) · [QA commands](game-client/tests/README.md)
+
+![The starting scene with normal controls](docs/street/play.jpg)
+
+## Release 0.2.0 • Street-level 3D
+
+The player asked for a real sense of depth in people, buildings, vegetation, vehicles and wildlife. The earlier build used 3D boxes and a fixed orthographic camera. That removed perspective cues and made limbs, tyres and branches look rectangular. The visual goal for this revision was recognizable forms in motion at eye level. The result is a playable real-time 3D alpha with simplified materials and animation. It does not meet a photorealism target.
+
+### Production steps and decisions
+
+| Step | Department | Action and verification |
+|---|---|---|
+| 20 | Research | Inspected camera projection, character geometry, draw batching, traversal and the HUD at revision 24a4461. Retained the district coordinates and version 2 save format. |
+| 21 | Art research | Selected the MakeHuman CC0 base and system pack, Poly Haven surface scans and the Khronos animated fox. Recorded authors, licensing, processing and source links in the art credits. No paid asset service or online connection is required during play. |
+| 22 | Character art | Fitted adult bodies, clothing, hair, shoes, eyes and brows. Combined weights into 13 joints, checked limb names and exported three clothed glTF characters. The body meshes and outfits share one skeleton topology. |
+| 23 | Animation | Connected arm and leg movement to distance traveled. Added knee and foot movement, jumping poses, body sway and turns. Residents use the same rig. Check for wrist, knee and clothing clipping at extreme camera angles. |
+| 24 | Vehicles and vessels | Built a curved sedan with separate wheels, glass, rims, lights and paint. Modeled a ferry and sailing boats with curved hulls, sails and rails. Verified a player vehicle in the camera gallery and added collision for the parked sedan. |
+| 25 | Wildlife | Added animated foxes, a walking deer and birds with moving wings. Tested placement at Nature trail. Moved benches away from the walking circuit after a capture showed an overlap. Animals follow preset routes. The journal has 20 names and uses a shared bird mesh with regional size and tint variations. |
+| 26 | Environment | Built branches and leaf clusters, broadleaf and conifer models, brick and plaster façades, framed windows, balconies, shopfront signs, street lamps, textured roads, a round lighthouse and a wooden pier. Added a sky panorama, distant ridges, sun shadows, night lamps, weather and moving water. |
+| 27 | Camera | Changed to third-person perspective. Added orbit, pinch, mouse zoom, wall and trunk distance checks, a camera-relative compass and a north-up map. Moved the starting camera when a render showed the dispatcher behind the map. View hides the HUD and Center restores the follow angle. |
+| 28 | Integration | Bundled 11 GLBs and 15 WebP textures directly in the game. Imported character textures from the embedded GLB data. Disabled Git LFS filters specifically for these compact GLBs so a normal checkout has the actual files. |
+| 29 | Quality assurance | Corrected an untyped map heading found at launch. Added regression checks for perspective, rig and wildlife presence, separate stick and look touches, pinch release, HUD recovery and recentering. Replayed the original campaign, economy and corruption cases. |
+| 30 | Packaging | Increased the Android version code to 2 and exported all four targets. The previous ephemeral test signer was unavailable. Used a new local test signer and a separate application ID to avoid forcing an uninstall. Kept signing material outside Git. |
+| 31 | Playtest | Exercised the exported Linux executable and the HTTP-served WebKitGTK build with keyboard and pointer input. Checked active-job persistence and looked at captured scenes. Verified each package, generated SHA-256 sums and recorded platform gaps below. |
+| 32 | Review materials | Captured an 8.4-second silent preview from the game at 960 × 540. A separate capture script selected camera angles, moved the character and vehicle, and cut between locations. Encoded 168 frames at 20 frames per second. The preview is an offline render and gives no device-performance guarantee. |
+
+### Runtime ownership
+
+- [IslandWorld](game-client/scripts/world/IslandWorld.gd) manages the camera, lighting, agents, travel position and collision checks.
+- [Streets](game-client/scripts/world/Streets.gd) creates the district, structures, landscape and street props. [Marine](game-client/scripts/world/Marine.gdshader) shades and animates water.
+- [StreetActors](game-client/scripts/world/StreetActors.gd) instantiates the shared models and animates joints and wheels. The [art directory](game-client/art) contains the runtime source models and texture files.
+- [Game](game-client/scripts/core/Game.gd) handles movement and independent look, pinch and stick inputs. [IslandHUD](game-client/scripts/ui/IslandHUD.gd) draws the compass, map, controls and credits. [Journey](game-client/tests/Journey.gd) verifies behavior.
+
+### Release evidence
+
+| Check | Observed result |
+|---|---|
+| Static and original checks | Nine JSON files, 40 service points, 107 scripts, scenes and resources, 14 original tests. All passed. |
+| Automated play | 397 headless assertions passed. The rendered run passed 407 including ten frame captures. These counts cover the same scenario and must not be added. |
+| Gallery | Eight 1440 × 810 frames taken in a separate scripted scene review. Locations and angles were selected in the game. The review images omit the controls in View mode. |
+| Linux x64 | The exported game launched under Xorg with software graphics. Started Courier, moved, hid the HUD, dragged the camera, paused and saved. The save contained the active parcel job. Software rendering gave a VSync warning. No hardware frame-rate claim. |
+| Web | Validated WebAssembly. WebKitGTK loaded the web export, opened Dispatch, accepted Courier, moved, changed camera angle, saved, reloaded and continued at the Old Town Market objective. The camera resets on load. Audio output was unavailable on the test host. |
+| Android ARM64 | Verified package co.lumineer.projectearth.street, launcher name Project Earth 3D, SDK target 36, ARM64 and APK v2/v3 signatures. No physical device test. The themed-icon reference warning from the base template remains. |
+| Windows x64 | Verified the PE32+ executable, embedded GDPC marker and ZIP integrity. Windows execution and publisher signing remain open. |
+| Delivery | APK and three ZIPs passed archive and SHA-256 checks. The player guide, engine notices and art credits accompany the three ZIPs. Credits are available from inside the APK. |
+
+### Remaining visual and release risks
+
+- **Phone performance.** More triangles, transparency and textures increase load. Switch off sun shadows under Settings on constrained devices. Measure thermal behavior, frame times, memory, touch latency and startup on physical phones before claiming support.
+- **Clipping and repetition.** Buildings still share a grid and modular parts. Store interiors remain menus. Pedestrians, traffic and wildlife are ambient. Body parts, vehicles and vegetation can overlap. The camera contracts near walls and hides the player or car when too close. Test narrow corners and low camera angles before extending the collision model.
+- **Visual expectations.** Show normal HUD screenshots alongside gallery images. The small cast and single car model are reused. Weather, water, reflections, movement and distant terrain are approximate. The gallery sets positions in a test save and does not measure frame rate.
+- **Capture tooling.** A standalone Godot capture script reported two unreleased GL textures at process exit after saving the preview. A four-frame repeat showed the same two warnings. The normal campaign and gallery runs closed without those errors. Test repeated scene changes under GPU monitoring before inferring anything about long-session memory.
+- **Progress.** Android 0.2.0 can coexist with 0.1.0. It has a fresh save and no automatic transfer. Retain the old app to preserve its progress. On other targets keep a backup before testing. Keep the previous binaries and the old fingerprints for rollback.
+
+**Decision** — Continue offline testing. Hardware validation, independent player testing and public launch remain open. The original production record follows for comparison. Its feature and test counts apply to 0.1.0.
+
+---
+
+## Previous release • 0.1.0
+
 **LumineerCo | Production record 01 | 12 December 2026 | Offline alpha 0.1.0**
 
 **Release decision** — Suitable for an opt-in offline playtest. Hold the public store release. The Linux build passed native input and saving. The web build resumed a saved job in WebKitGTK. Physical Android, Windows and broader browser acceptance remain open.
 
-[Start playing](PLAYER-GUIDE.md) · [Build fingerprints](docs/SHA256SUMS) · [Test instructions](game-client/tests/README.md) · [Original stage index](Plan%20Docs/Stages.md)
+[Start playing](PLAYER-GUIDE.md) · [Build fingerprints](docs/SHA256SUMS-0.1.0) · [Test instructions](game-client/tests/README.md) · [Original stage index](Plan%20Docs/Stages.md)
 
 ![The opening ferry scene rendered by the game](docs/screens/title.png)
 
@@ -126,7 +188,7 @@ The birds share a stylized model. The journal selects species by region and elap
 | Android ARM64 | Export and archive checks passed. APK v2 and v3 signatures verified. Package `co.lumineer.projectearth.alpha`, SDK minimum 24, target 36, OpenGL ES 3.0. | Debug signing only. No handset install or gameplay test. AAPT2 reports an unused themed-icon resource reference. The regular launcher and adaptive icons are present. Check launchers and clear the warning before store delivery. |
 | Windows x64 | Valid PE32+ executable with embedded Godot pack and intact ZIP. | No Windows runtime, signature or SmartScreen acceptance test. |
 | Web | Declared sizes matched. WebAssembly validated. All nine runtime files returned HTTP 200 with matching lengths, including application/wasm. | WebKitGTK on Linux rendered the world, accepted keyboard and mouse input and resumed the Old Town Market job at 37 m after a page reload. Touch, audible playback, a full browser restart and other browsers remain unverified. |
-| Delivery | Four packages passed archive integrity checks. | Check [the four SHA-256 values](docs/SHA256SUMS) before distributing copies. |
+| Delivery | Four packages passed archive integrity checks. | Check [the four SHA-256 values](docs/SHA256SUMS-0.1.0) before distributing copies. |
 
 The two campaign counts overlap. Do not add them as independent tests or quote them as player sessions. No external player interviews, device benchmarks or independent reviews have been performed.
 

@@ -1,6 +1,6 @@
 # Project Earth • The First Crossing
 
-**LumineerCo | Offline single-player alpha 0.1.0**
+**LumineerCo | Offline single-player alpha 0.2.0**
 
 A storm closed the ferry route. Get the four islands working together again, then decide how you want to live there. You start with $500, two apples and two bottles of water. All prices are fictional game credits.
 
@@ -8,15 +8,21 @@ A storm closed the ferry route. Get the four islands working together again, the
 
 | Package | Start here |
 |---|---|
-| Android ARM64 test build | Install the APK on a compatible device and open Project Earth in landscape. It is debug-signed for testing. No account is required. If Android blocks installation, use the web build or Godot source. |
+| Android ARM64 test build | Install the APK on a compatible device and open **Project Earth 3D** in landscape. It installs separately from the 0.1.0 test app and starts with its own save. You can keep both. It is debug-signed for testing. No account is required. If Android blocks installation, use the web build or Godot source. |
 | Windows x64 | Extract the whole ZIP to a new folder. Run ProjectEarth.exe. The alpha has no publisher signature. |
 | Linux x64 | Extract the ZIP. Open a terminal in that directory and run `chmod +x ProjectEarth.x86_64 && ./ProjectEarth.x86_64`. |
 | Web | Extract all files together. Serve the folder over HTTP. On Android with Termux, run `pkg install python`, then from the extracted folder run `python -m http.server 8080 --bind 127.0.0.1`. Open [the local game](http://127.0.0.1:8080/) in a WebGL 2 browser. Keep the server running while playing. |
 
+## See the new streets
+
+Drag across the road to orbit around your character. Drag up or down to change the height of your view. You can steer with your left thumb and look around with your right. **Center** moves the camera behind you. Use **View** for a clear look at the world. Dragging still rotates the camera, and a tap brings the buttons back.
+
+Walk to a **Nature trail** for foxes, deer and birds. Buy a car at **Motor works** and use the wheel or pinch to pull back for a wider shot. If your phone gets hot, pause, open **Settings** and turn sun shadows off.
+
 ## Your first shift
 
-1. Choose **Start your journey**. You start beside the mint Dispatch pad. Tap **Dispatch** or press **E**, then choose **Courier**.
-2. Follow the gold arrow northwest. To go around buildings, follow the road left to the northbound street and turn right near the upper crossing. Your first stop is Old Town Market. Stand near the mint pad, interact and choose **Complete Courier stop**. Your wallet should read **$625** before shopping.
+1. Choose **Start your journey**. You start beside the mint Dispatch ring. Tap **Dispatch** or press **E**, then choose **Courier**.
+2. Follow the gold arrow northwest. To go around buildings, use the map to pick the westbound road and then turn north. The map stays north-up as you turn. Your first stop is Old Town Market. Stand inside or near the mint ring, interact and choose **Complete Courier stop**. Your wallet should read **$625** before shopping.
 3. Visit **Signal Pier** on Nova City's east coast. Recover the ferry log. Then go to **Air terminal** and take a free flight. A shift must be completed or cancelled before flying.
 4. Visit **Coral Light** in Harbor Bay and **North Relay** in Summit Peak. At **Willow Farm** in Greenfield, plant seedlings, close menus for 20 seconds of active play and return to harvest.
 5. After all four islands are connected, fly to Nova City and visit **Dispatch**. Choose **Launch the ferry**. The crew pays $600 once. You can keep playing after the ending.
@@ -25,17 +31,21 @@ A storm closed the ferry route. Get the four islands working together again, the
 
 | Action | Keyboard | Touch or mouse |
 |---|---|---|
-| Move | WASD or arrows | Drag the lower-left stick |
+| Move relative to your view | WASD or arrows | Drag the lower-left stick |
+| Look around | Drag with the left mouse button or use Q and F to turn | Drag anywhere away from a button or stick |
+| Zoom | Scroll wheel | Pinch with two fingers away from controls |
+| Look behind your character | R | Center |
+| Hide the interface | C, then C again to return | View, then tap the scene to return |
 | Run | Hold Shift | Toggle Run |
 | Jump or briefly brake | Space | Jump or Brake |
-| Interact | E | Gold button near a pad or resident |
+| Interact | E | Gold button near a ring or resident |
 | Call or store your car | V | Car or Exit |
 | Map, bag and phone | M, I, P | Tap the matching button |
 | Pause or back | Esc | Pause, Back or Android back |
 | Select a menu item | Arrows then Enter | Tap the item |
 | Save | F5 | Pause → Save progress |
 
-Use the map to pin any destination. **Track story or shift** removes the pin. Gold is your target, mint is your location and the numbered list identifies destinations. The arrow points directly at your target, so follow the street grid around buildings.
+Use the map to pin any destination. **Track story or shift** removes the pin. Gold is your target, mint is your location and the numbered list identifies destinations. The gold arrow rotates with the camera and points directly at the target. Choose streets that go around buildings.
 
 ## Staying in business
 

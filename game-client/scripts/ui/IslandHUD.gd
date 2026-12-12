@@ -35,7 +35,7 @@ func load_notices() -> void:
 	notice_index = 0
 	if not notices.is_empty():
 		return
-	var text := ""
+	var text := "3D artwork and textures\nMakeHuman team and community • human meshes and outfits • CC0\nPoly Haven artists • textures and sky • CC0\nFox • PixelMannen 2014 model CC0. © 2014 tomkranis for rig and animation. © 2017 Asobo Studio and scurest for glTF conversion. CC BY 4.0. Scaled and instanced.\nhttps://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox\nhttps://creativecommons.org/licenses/by/4.0/\n\n"
 	for component in Engine.get_copyright_info():
 		text += component.name+"\n"
 		for part in component.parts:
@@ -128,6 +128,8 @@ func _draw() -> void:
 		_title()
 		return
 	if page == "":
+		if game.clean_view:
+			return
 		_hud()
 	else:
 		_dialog()
@@ -156,7 +158,7 @@ func _title() -> void:
 	button(Rect2(x+40,y+362,444,63),"Continue journey" if keep else "Start your journey","continue" if keep else "new",true)
 	button(Rect2(x+40,y+436,216,54),"New journey" if keep else "How to play","confirm" if keep else "guide")
 	button(Rect2(x+268,y+436,216,54),"Controls" if keep else "Credits","guide" if keep else "credits")
-	label(Vector2(x+41,y+527),"OFFLINE    /    ALPHA   0.1.0",16,SOFT)
+	label(Vector2(x+41,y+527),"OFFLINE    /    ALPHA   0.2.0",16,SOFT)
 	if game.save_problem:
 		label(Vector2(x+40,y+574),"Unreadable save. Start fresh or restore a copy.",18,WHITE)
 
@@ -181,6 +183,8 @@ func minimap(rect: Rect2, big: bool) -> void:
 	if big:
 		draw_arc(p,16,0,TAU,32,MINT,4,true)
 	else:
+		var nose: Vector2 = game.world.heading(Vector2.UP)
+		draw_colored_polygon(PackedVector2Array([p+nose*17,p+nose.orthogonal()*6,p-nose.orthogonal()*6]),MINT)
 		draw_circle(p,8,INK)
 		draw_circle(p,5,MINT)
 	label(rect.position+Vector2(9,21),"N",15,MINT)
@@ -215,10 +219,12 @@ func _hud() -> void:
 	button(Rect2(size.x-421,20,88,52),"Bag  I","bag")
 	button(Rect2(size.x-323,20,99,52),"Phone","phone")
 	button(Rect2(size.x-323,81,99,52),"Pause","pause")
+	button(Rect2(size.x-323,142,99,48),"View","view")
+	button(Rect2(size.x-323,199,99,48),"Center","center")
 	var to := life.point(life.target())-life.pos
 	if to.length() > IslandLife.RADIUS:
-		var dir := (to*Vector2(1,0.83)).normalized()
-		var pt := center+dir*105
+		var dir := to.rotated(game.world.yaw).normalized()
+		var pt := Vector2(center.x,137)+dir*31
 		var v := dir.orthogonal()
 		draw_colored_polygon(PackedVector2Array([pt+dir*18,pt-dir*15+v*16,pt-dir*9,pt-dir*15-v*16]),INK)
 		draw_colored_polygon(PackedVector2Array([pt+dir*14,pt-dir*11+v*12,pt-dir*6,pt-dir*11-v*12]),GOLD)
@@ -232,9 +238,7 @@ func _hud() -> void:
 			action = "Complete stop"
 	elif talk != "":
 		action = "Talk • "+talk
-	if near != "" or talk != "":
-		panel(Rect2(center.x-171,size.y-128,342,53),GLASS)
-		label(Vector2(center.x-160,size.y-94),"E   /   "+action,22,GOLD,320,true)
+
 	var stick_home := Vector2(137,size.y-135)
 	draw_circle(stick_home,88,Color("#0c2637b0"))
 	draw_arc(stick_home,87,0,TAU,64,SOFT,2,true)
@@ -244,7 +248,7 @@ func _hud() -> void:
 	button(Rect2(size.x-131,size.y-179,106,60),"Jump" if not s.driving else "Brake","jump")
 	button(Rect2(241,size.y-105,110,62),"Walk" if game.running else "Run","run")
 	panel(Rect2(center.x-278,size.y-57,556,44),GLASS,14)
-	var help := "Drag to move     •     Use the gold button near a mint pad" if OS.has_feature("mobile") else "WASD / Stick     •     E  Use     •     P  Phone     •     Esc  Pause"
+	var help := "Drag the street to look around   •   Tap to exit View" if OS.has_feature("mobile") else "WASD  Move    •    Drag  Look    •    E  Use    •    C  View"
 	label(Vector2(center.x-270,size.y-29),help,18,WHITE,540,true)
 
 func _dialog() -> void:
@@ -258,16 +262,16 @@ func _dialog() -> void:
 		"guide":
 			frame("How to play","Tap the buttons or use arrows and Enter in menus.")
 			paragraph("Take a job at Dispatch. Follow the gold arrow and press E at your stop. Visit the landmark on each island, then return to Mira in Nova City.")
-			paragraph("Use WASD or drag the stick. Shift runs, Space jumps, V calls your car. M opens the map, I your bag and P your phone. Esc goes back. Press F5 to save.")
+			paragraph("WASD or stick to move. Drag to look and pinch to zoom. Center resets the camera. View hides controls until you tap. Shift runs, Space jumps, V calls your car.")
 			paragraph("Buy food at the market. The clinic and flights are free. Use your phone to cancel a shift. Your progress saves after actions and every 30 seconds.")
 			option("Got it","back",true)
 		"credits":
-			frame("Project Earth","The First Crossing   /   0.1.0")
-			paragraph("A LumineerCo game. Original procedural scenery and sound. Made with Godot Engine. This offline alpha stores progress locally on this device.")
+			frame("Project Earth","The First Crossing   /   0.2.0")
+			paragraph("A LumineerCo game made with Godot. Characters from MakeHuman. Surfaces and sky from Poly Haven. Fox from the Khronos sample collection. See notices for attribution.")
 			option("Godot license","license")
 			option("Third-party notices","notices")
 		"notices":
-			frame("Third-party notices","Godot Engine   /   "+"%d of %d" % [notice_index+1,notices.size()])
+			frame("Third-party notices","Artwork and engine   /   "+"%d of %d" % [notice_index+1,notices.size()])
 			draw_multiline_string(font,Vector2(left+32,cursor+18),notices[notice_index],HORIZONTAL_ALIGNMENT_LEFT,574,16,17,SOFT,TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 			if notice_index>0:
 				button(Rect2(left+32,top+530,270,54),"Previous","previous_notice")

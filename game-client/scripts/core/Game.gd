@@ -4,7 +4,7 @@
 extends Node
 
 const SAVE_INTERVAL := 30.0
-const WALK := 5.8
+const WALK := 3.1
 const DRIVE := 15.0
 var life := IslandLife.new()
 var world: IslandWorld
@@ -16,6 +16,12 @@ var running := false
 var menus: Array[String] = []
 var autosave := 0.0
 var stick_id := -1
+var view_id := -1
+var drag_length := 0.0
+var zoom_id := -1
+var view_pos := Vector2.ZERO
+var zoom_pos := Vector2.ZERO
+var clean_view := false
 var jump_time := 0.0
 var tone := AudioStreamPlayer.new()
 var chime := AudioStreamWAV.new()
@@ -99,6 +105,9 @@ func _page(next: String) -> void:
 	ui.focus = -1
 	ui.stick = Vector2.ZERO
 	stick_id = -1
+	view_id = -1
+	zoom_id = -1
+	clean_view = false
 	if next == "":
 		GameManager.set_state(GameManager.GameState.PLAYING)
 	else:
@@ -152,8 +161,21 @@ func _input(event: InputEvent) -> void:
 		_key(event.keycode)
 	elif event is InputEventScreenTouch:
 		_pointer(event.index,event.position,event.pressed)
-	elif event is InputEventScreenDrag and stick_id==event.index:
-		_stick(event.position)
+	elif event is InputEventScreenDrag:
+		if stick_id==event.index:
+			_stick(event.position)
+		elif zoom_id!=-1 and event.index in [zoom_id,view_id]:
+			var old := view_pos.distance_to(zoom_pos)
+			if event.index==view_id:
+				view_pos = event.position
+			else:
+				zoom_pos = event.position
+			world.distance = clampf(world.distance+(old-view_pos.distance_to(zoom_pos))*0.012,2.3,7)
+		elif view_id==event.index:
+			view_pos = event.position
+			_pan(event.relative)
+	elif event is InputEventMouseButton and event.pressed and ui.page=="" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		world.distance = clampf(world.distance+(0.45 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -0.45),2.3,7)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_pointer(64,event.position,event.pressed)
 	elif event is InputEventMouseMotion:
@@ -161,6 +183,12 @@ func _input(event: InputEvent) -> void:
 		ui.focus = -1
 		if stick_id==64:
 			_stick(event.position)
+		elif view_id==64:
+			_pan(event.relative)
+
+func _pan(delta: Vector2) -> void:
+	drag_length += delta.length()
+	world.orbit(delta)
 
 func _key(key: Key) -> void:
 	if key == KEY_ESCAPE:
@@ -181,22 +209,38 @@ func _key(key: Key) -> void:
 		elif (key==KEY_M and ui.page=="map") or (key==KEY_P and ui.page=="phone") or (key==KEY_I and ui.page=="bag"):
 			_back()
 		return
-	var keys := {KEY_M:"map",KEY_P:"phone",KEY_I:"bag",KEY_E:"use",KEY_SPACE:"jump",KEY_V:"ride",KEY_F5:"save"}
+	var keys := {KEY_C:"view",KEY_R:"center",KEY_M:"map",KEY_P:"phone",KEY_I:"bag",KEY_E:"use",KEY_SPACE:"jump",KEY_V:"ride",KEY_F5:"save"}
 	if key in keys:
 		choose(keys[key])
 
 func _pointer(id: int, p: Vector2, down: bool) -> void:
 	if not down:
+		if zoom_id==id:
+			zoom_id = -1
+		if view_id==id:
+			view_id = zoom_id
+			view_pos = zoom_pos
+			zoom_id = -1
+			if clean_view and drag_length<6:
+				clean_view = false
 		if stick_id==id:
 			stick_id = -1
 			ui.stick = Vector2.ZERO
 		return
-	var action := ui.hit(p)
+	var action := "" if clean_view else ui.hit(p)
 	if action != "":
 		choose(action)
-	elif ui.page == "" and p.distance_to(Vector2(137,ui.size.y-135))<120:
+	elif ui.page == "" and not clean_view and p.distance_to(Vector2(137,ui.size.y-135))<120:
 		stick_id = id
 		_stick(p)
+	elif ui.page=="" and view_id==-1:
+		view_id = id
+		view_pos = p
+		drag_length = 0
+	elif ui.page=="" and zoom_id==-1 and view_id!=id:
+		zoom_pos = p
+		zoom_id = id
+		drag_length = 9
 
 func _stick(p: Vector2) -> void:
 	ui.stick = ((p-Vector2(137,ui.size.y-135))/68).limit_length()
@@ -249,6 +293,14 @@ func choose(command: String) -> void:
 			s[key] = not s[key]
 			_save()
 		"run": running = not running
+		"view":
+			clean_view = not clean_view
+			ui.stick = Vector2.ZERO
+			stick_id = -1
+		"center":
+			world.yaw = world.avatar.rotation.y+PI
+			world.pitch = 0.17
+			world.distance = 3.92
 		"jump":
 			if s.driving:
 				brake = 0.45
@@ -319,7 +371,9 @@ func _process(delta: float) -> void:
 	var dt := minf(delta,0.1)
 	var dir := Input.get_vector("move_left","move_right","move_forward","move_backward")
 	dir += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	dir = (dir+ui.stick).limit_length()
+	var turn := float(Input.is_key_pressed(KEY_Q))-float(Input.is_key_pressed(KEY_F))
+	world.yaw += turn*dt*2.2
+	dir = world.heading((dir+ui.stick).limit_length())
 	if state.assist:
 		for k in ["hunger","thirst","energy"]:
 			if PlayerStats.stats[k]<35:

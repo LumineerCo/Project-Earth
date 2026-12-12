@@ -62,6 +62,92 @@ func capture(view: String) -> void:
 	print("CAPTURE ",path)
 	expect(get_viewport().get_texture().get_image().save_png(path)==OK,"Capture "+view)
 
+func check_camera() -> void:
+	var world: IslandWorld = game.world
+	var angle := world.yaw
+	expect(world.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Perspective on start")
+	expect(world.avatar.get_node("Skeleton3D").get_bone_count()==13,"Rigged courier")
+	expect(world.foxes.size()==2 and world.birds.size()==8 and world.deer!=null,"Active wildlife")
+	var p := Vector2(137,game.ui.size.y-135)
+	game._pointer(1,p+Vector2(40,0),true)
+	game._pointer(2,game.ui.size/2,true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 2
+	drag.relative = Vector2(82,21)
+	game._input(drag)
+	expect(game.ui.stick.x>0 and world.yaw<angle,"Look while walking")
+	game._pointer(2,Vector2.ZERO,false)
+	expect(game.stick_id==1 and game.view_id==-1,"Look release preserves movement")
+	game._pointer(1,Vector2.ZERO,false)
+	game.choose("center")
+	expect(world.heading(Vector2.UP).dot(Vector2(sin(world.avatar.rotation.y),cos(world.avatar.rotation.y)))>0.999,"Recenter follows model")
+	game.choose("view")
+	await frame()
+	expect(game.clean_view and game.ui.hits.is_empty(),"Unobstructed camera")
+	game._pointer(7,Vector2(451,322),true)
+	game._pointer(8,Vector2(671,322),true)
+	drag.index = 8
+	drag.position = Vector2(731,322)
+	game._input(drag)
+	expect(world.distance<3.5,"Pinch changes camera distance")
+	game._pointer(7,Vector2.ZERO,false)
+	game._pointer(8,Vector2.ZERO,false)
+	expect(game.view_id==-1 and game.zoom_id==-1 and game.clean_view,"Pinch release preserves clean view")
+	world.distance = 3.92
+	game._pointer(3,game.ui.size/2,true)
+	game._pointer(3,game.ui.size/2,false)
+	expect(not game.clean_view,"Tap restores interface")
+	world.yaw = angle
+	world.pitch = 0.155
+	await frame()
+
+func gallery() -> void:
+	var world: IslandWorld = game.world
+	game.choose("view")
+	world.yaw = 1.21
+	world.distance = 4.2
+	world.pitch = 0.101
+	await frame()
+	await capture("street")
+	world.yaw = -1.92
+	world.distance = 2.37
+	world.pitch = 0.058
+	world.boom = 2.37
+	await frame()
+	await capture("portrait")
+	life.pos = Vector2(-16,-1.5)
+	world.yaw = 2.46
+	world.pitch = 0.16
+	world.distance = 3.2
+	world.boom = 6
+	life.state.car = true
+	life.state.driving = true
+	world.motor.rotation.y = -0.1
+	await frame()
+	await capture("car")
+	life.state.driving = false
+	life.pos = Vector2(-48,48)
+	world.yaw = -0.49
+	world.pitch = 0.125
+	world.distance = 4.1
+	world.boom = 4.1
+	await frame()
+	await capture("park")
+	world.yaw = -1.14
+	world.pitch = 0.041
+	world.distance = 3.23
+	life.pos = Vector2(-47.82,47.15)
+	await frame()
+	await capture("wildlife")
+	life.pos = Vector2(54,-38)
+	world.yaw = -1.75
+	world.pitch = 0.13
+	world.distance = 3.45
+	world.boom = 3.45
+	await frame()
+	await capture("pier")
+	get_tree().quit(0)
+
 func run(controller: Node) -> void:
 	game = controller
 	life = game.life
@@ -77,6 +163,10 @@ func run(controller: Node) -> void:
 	press("new")
 	await frame()
 	await capture("play")
+	await check_camera()
+	if "--gallery" in OS.get_cmdline_user_args():
+		await gallery()
+		return
 	expect(game.in_game and SaveManager.has_save(0),"Started and saved")
 	inspect_region()
 	press("use")

@@ -1,22 +1,30 @@
 # Project Earth · The First Crossing
 
-**LumineerCo | Playable offline alpha 0.1.0 | Godot 4.7.2**
+**LumineerCo | Offline 3D alpha 0.2.0 | Godot 4.7.2 | 13 December 2026**
 
-![The Nova City waterfront and ferry at the start of the campaign](docs/screens/title.png)
+![The player on a Nova City street beside Dispatch](docs/street/street.jpg)
 
-A storm cut the ferry route. Take a courier shift in Nova City, restore the signals in Harbor Bay and Summit Peak, and bring the first harvest home from Greenfield. After the first crossing you can keep trading, earning, exploring and building a life.
+A storm cut the ferry route. Take a courier shift in Nova City, restore the signals in Harbor Bay and Summit Peak, and bring the first harvest home from Greenfield. After the crossing you can keep trading, earning and exploring.
 
-[Player guide](PLAYER-GUIDE.md) · [Production record and risk register](PRODUCTION.md) · [Build checksums](docs/SHA256SUMS) · [Original plans](Plan%20Docs/Stages.md)
+[Player guide](PLAYER-GUIDE.md) · [Production record](PRODUCTION.md) · [Asset credits](ART-CREDITS.md) · [Build fingerprints](docs/SHA256SUMS) · [Original plans](Plan%20Docs/Stages.md)
+
+## See the new world
+
+Drag across the street to look around. Pinch or use the mouse wheel to zoom. The controls move relative to the camera. Tap **Center** or press **R** to move behind the character. Tap **View** or press **C** to hide the interface. Tap again to return.
+
+| The courier at street level | The electric car |
+|---|---|
+| ![The rigged player model](docs/street/portrait.jpg) | ![Vehicle, tyres and windows](docs/street/car.jpg) |
+| **Nature trail** | **Signal Pier** |
+| ![Fox, deer and trees](docs/street/park.jpg) | ![Dock and ferry](docs/street/pier.jpg) |
+
+These are renders from the game. The camera test places the player at sample locations and hides the HUD. [This is the normal starting view](docs/street/play.jpg).
 
 ## Play from source
 
-Open `game-client/project.godot` in Godot 4.7.2 and press **F5**. On touch devices use landscape. Start a journey and tap **Dispatch** or press **E**. Select **Courier** and follow the gold arrow to the market. Press **M** for destinations, **P** for the phone and **Esc** to pause.
+Open `game-client/project.godot` in Godot 4.7.2 and press **F5**. On touch devices use landscape. Start a journey, tap **Dispatch** or press **E**, then choose **Courier**. Follow the gold arrow to the market. Press **M** for destinations, **P** for the phone and **Esc** to pause.
 
-| Street view | Map and route selection |
-|---|---|
-| ![Meeting Mira beside the first dispatch pad](docs/screens/play.png) | ![Navigating the island from a numbered map](docs/screens/map.png) |
-
-For a Linux command-line start from the repository root, run the following.
+On Linux run these commands from the repository root.
 
 ```bash
 godot --headless --path game-client --import
@@ -29,6 +37,6 @@ godot --path game-client
 bash game-client/tools/verify.sh
 ```
 
-This runs content validation, an engine import, the resource scan, three original test suites and a full simulated journey. See [production and QA](PRODUCTION.md) for export commands, device limitations and recovery steps.
+This checks content, engine import, resource loading, camera input and a simulated campaign. The [production record](PRODUCTION.md) includes export instructions, platform limits and the recovery procedure. The Android test application has a new package ID and a separate save.
 
-This alpha uses four compact 3D districts. The much larger shared world, online co-op, mod workshop and commercial launch remain in development planning. The game does not contact a server. The design documents describe targets and may refer to systems absent from this build.
+This alpha has four compact 3D districts and local single-player saves. Buildings use exterior geometry and service menus. The larger shared world, online co-op, mod workshop and commercial launch remain in planning.

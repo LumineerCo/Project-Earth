@@ -8,3 +8,14 @@ Run `bash game-client/tools/verify.sh` from the repository root on Linux with Py
 - Adding `--capture` after the user-argument separator with a display produces ten frames for visual review. Set CAPTURE_DIR to an existing, empty directory outside the project. See [the production record](../../PRODUCTION.md).
 
 A failed script can still leave an engine process with a zero exit code. Missing completion markers or engine errors fail the wrapper. A passing run proves the stated checks on that engine and host. It does not certify other operating systems or physical controls.
+
+## Camera and gallery
+
+The 0.2.0 journey tests mixed stick, camera and pinch input. Run the separate gallery in a disposable profile from the game-client directory with a display. It places the avatar in representative locations and exits before the full journey. Use the normal verifier as the release check.
+
+```bash
+qa_root="$(mktemp -d)"
+mkdir -p "$qa_root/images"
+XDG_DATA_HOME="$qa_root/user" CAPTURE_DIR="$qa_root/images" \
+  godot --resolution 1440x810 --fixed-fps 60 --quit-after 480 -- --journey-test --capture --gallery
+```

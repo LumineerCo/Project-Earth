@@ -200,3 +200,103 @@ These are anticipated risks and proposed decisions, not reports from real player
 | F • Launch | Production and business | No unresolved P0 issues, documented P1 decisions, independently tested build candidates, publisher-controlled signing, accurate screenshots, license review, support contact, tested rollback and explicit authorization for publication. |
 
 The current decision is to retain the alpha for testing and keep all six gates open. A future claim about platform readiness, player satisfaction, costs or scale should link to the relevant evidence.
+
+## 10. Plan-by-plan delivery checklist
+
+Each link opens an original plan. The present column covers the active alpha only. The final column defines proposed work and evidence for a later build. Items there are still open. This checklist covers the two overview files and 62 stage files on disk, including the extra design notes omitted from the original stage index.
+
+Use gates A and B first. Keep the current spending limit at ₹0 for tools and services. Physical devices, volunteered time, bandwidth and any future operating costs still need to be accounted for. Reuse available hardware for device tests. If a test requires unavailable equipment, keep the gap visible and withhold the associated compatibility claim.
+
+### Overview
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [Plan](Plan%20Docs/Plan.md) | The city, life and expansion milestones overlap in this release. | Prioritize bikes, fishing, pets, fitness, photography and building based on feedback after testing the basic loop. |
+| [Stages](Plan%20Docs/Stages.md) | The index lists broad phases. Numbering differs from the actual files. | Production should update the index from the on-disk plans before assigning milestones. |
+
+### World and design
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [1.1 — Project Vision (Foundation)](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.1%20%E2%80%94%20Project%20Vision%20%28Foundation%29.md) | The player works, explores and restores a ferry. | Ask new players to explain their goal unaided and demonstrate a second activity after the finale. |
+| [1.2 – Planet & World Design](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.2%20%E2%80%93%20Planet%20%26%20World%20Design.md) | Four fictional islands represent the initial region. | Define the planet map, coordinate units and reachable borders. Verify map scale against travel times. |
+| [1.3 – World Map Design (Master Plan)](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.3%20%E2%80%93%20World%20Map%20Design%20%28Master%20Plan%29.md) | Local maps show ten named destinations per island. | Add a regional overview. Confirm pins survive a round trip without pointing at another island. |
+| [1.4 – Continent Layout & Planet Geography](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.4%20%E2%80%93%20Continent%20Layout%20%26%20Planet%20Geography.md) | Coastlines, a peak and fields give visual context. | Author a continent prototype and audit terrain seams, water levels and sight lines. |
+| [1.5 – Country & Political Design](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.5%20%E2%80%93%20Country%20%26%20Political%20Design.md) | All islands use one fictional currency and common rules. | Review fictional jurisdictions, stereotypes and border labels with diverse readers before adding politics. |
+| [1.6 – World Scale, Streaming & Technical Planning](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.6%20%E2%80%93%20World%20Scale%2C%20Streaming%20%26%20Technical%20Planning.md) | Travel replaces the active island. | Measure memory and frame times across 50 crossings before introducing adjacent streamed areas. |
+| [1.7 – Technology Stack & Project Architecture](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.7%20%E2%80%93%20Technology%20Stack%20%26%20Project%20Architecture.md) | Godot 4.7.2 runs the offline client. | Document data ownership at module boundaries and demonstrate clean builds on the supported operating systems. |
+| [1.8 – Asset Pipeline & Content Creation](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.8%20%E2%80%93%20Asset%20Pipeline%20%26%20Content%20Creation.md) | The client constructs its own art and cue at runtime. | Record author, source, license, size and import settings for every new asset before it enters a build. |
+| [1.9 – Gameplay Systems Master Plan](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.9%20%E2%80%93%20Gameplay%20Systems%20Master%20Plan.md) | A shift pays for food, transport or longer-term goals. | Balance the first hour using actual play logs volunteered by testers. Check routes with zero credits. |
+| [1.10 – Complete Production Bible](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.10%20%E2%80%93%20Complete%20Production%20Bible.md) | Sections 1–9 record this build’s scope and decisions. | Reconcile proposed budgets and target scale against device and playtest evidence at each release. |
+| [1.11 — NPC Brain & Memory System](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.11%20%E2%80%94%20NPC%20Brain%20%26%20Memory%20System.md) | A repeated greeting on the same day earns no extra XP. | Test persistent recall, forgetting and bounded memory use across many residents and days. |
+| [1.12 — Shared World Architecture](Plan%20Docs/Stage%201%20-%20Planning/Stage%201.12%20%E2%80%94%20Shared%20World%20Architecture.md) | The save and clock belong to a single player. | Define which shared actions a server owns. Demonstrate consistent recovery for two players after a disconnect. |
+
+### Engine and build
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [2 — Development Phase](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202%20%E2%80%94%20Development%20Phase.md) | Source, tests and four playable packages exist. | Repeat import, build and recovery on a second clean machine. |
+| [2.2 Repository & Version Control](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.2%20Repository%20%26%20Version%20Control.md) | Changes are isolated on the production branch. | Review the diff and passing CI at an exact revision before considering a merge. |
+| [2.3 Game Project Setup](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.3%20Game%20Project%20Setup.md) | Boot reaches the waterfront menu. | Test cold launch and missing user data on each supported platform. |
+| [2.4 Engine Configuration](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.4%20Engine%20Configuration.md) | The compatibility renderer supports the tested Linux and web paths. | Check phone safe areas and renderer behavior across real GPU families. |
+| [2.5 Folder Architecture](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.5%20Folder%20Architecture.md) | Runtime and experimental files share a repository. | Trace dependencies from Boot and quarantine unused modules before removing old paths. |
+| [2.6 Plugin Management](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.6%20Plugin%20Management.md) | The active campaign requires no external plugin service. | Record purpose, pinned version, license, removal test and maintainer for future dependencies. |
+| [2.7 Asset Database](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.7%20Asset%20Database.md) | Island JSON and item resources supply the live content. | Reject duplicate identifiers and missing references across the full future asset catalog. |
+| [2.8 Debug Framework](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.8%20Debug%20Framework.md) | Logs, automated scenarios and frame captures expose defects. | Test diagnostics on low-memory devices. Review logs for personal data before accepting reports. |
+| [2.9 Build System](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.9%20Build%20System.md) | Source verification runs in Actions. Four packaging presets were used locally. | Reproduce each package on a clean runner and check manifest, notices and signatures independently. |
+| [2.10 Documentation System](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.10%20Documentation%20System.md) | The guide, this record and QA instructions describe the live path. | Have a second developer perform a clean setup using the committed instructions. |
+| [2.11 Development Automation](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.11%20Development%20Automation.md) | The verifier stops on script errors and missing completion markers. | Test a deliberately broken resource in a disposable branch and confirm CI blocks that change. |
+| [2.12 First Prototype](Plan%20Docs/Stage%202%20-%20Prototype/Stage%202.12%20First%20Prototype.md) | A player can start, accept a job, move and resume. | Pass the unassisted first-paycheck test in gate B. |
+
+### First city
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [3 — First City Phase](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203%20%E2%80%94%20First%20City%20Phase.md) | Nova City links streets, buildings and services. | Test one continuous session covering all ten services with no trapped player or obstructed prompt. |
+| [3.2 — Road Network & Layout](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.2%20%E2%80%94%20Road%20Network%20%26%20Layout.md) | A road grid, curbs and crossings connect lots. | Validate turns, crossings and sidewalk continuity on an irregular road network. |
+| [3.3 — Buildings & Modular Assets](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.3%20%E2%80%94%20Buildings%20%26%20Modular%20Assets.md) | Shared modular geometry builds visible façades. Services open menus. | Build one walkable interior and prove entry, exit, camera and save restoration. |
+| [3.4 — NPC Spawning & Wandering AI](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.4%20%E2%80%94%20NPC%20Spawning%20%26%20Wandering%20AI.md) | Eight residents move on simple schedules alongside the dispatcher. | Stress-test spawning, animation changes and pedestrian crowding during work transitions. |
+| [3.5 — Shops & Economy Integration](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.5%20%E2%80%94%20Shops%20%26%20Economy%20Integration.md) | The market supports stock checks, buying and selling. | Replay a full day of purchases and rejected refunds. Audit local pricing before splitting island markets. |
+| [3.6 — Traffic System & Vehicles](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.6%20%E2%80%94%20Traffic%20System%20%26%20Vehicles.md) | Ambient vehicles loop through streets and an EV is controllable. | Add intersection priority and test player obstruction, traffic queues and recovery from gridlock. |
+| [3.7 — City Districts & Zoning](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.7%20%E2%80%94%20City%20Districts%20%26%20Zoning.md) | Regional landmarks distinguish a shared street layout. | Test whether players recognize unlabeled residential, commercial and industrial areas. |
+| [3.8 — Navigation Mesh & Pathfinding](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.8%20%E2%80%94%20Navigation%20Mesh%20%26%20Pathfinding.md) | The QA grid verifies reachable pads. The live compass points directly at the target. | Test live walking and car routes around a closed road, including rerouting and arrival. |
+| [3.9 — Soundscape & City Ambience](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.9%20%E2%80%94%20Soundscape%20%26%20City%20Ambience.md) | A synthesized cue has a sound toggle. | Build street and shoreline sound zones. Verify transitions, mute, headphones and resuming audio on phones. |
+| [3.10 — Day-Night Cycle & Lighting](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.10%20%E2%80%94%20Day-Night%20Cycle%20%26%20Lighting.md) | The clock changes lighting and residents’ positions. | Inspect night crossings, windows, streetlights and UI contrast at dusk and dawn. |
+| [3.11 — Performance Optimization & LOD](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.11%20%E2%80%94%20Performance%20Optimization%20%26%20LOD.md) | Static lots batch repeated meshes. Shadows can be disabled. | Record memory, draw calls and frame-time percentiles on named hardware before setting detail thresholds. |
+| [3.12 — First City Playable](Plan%20Docs/Stage%203%20-%20First%20City/Stage%203.12%20%E2%80%94%20First%20City%20Playable.md) | The journey test checks service access and the first payment. | Play the complete city checklist without scripted movement on a phone and a PC. |
+
+### Life and careers
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [4 — Gameplay Phase](Plan%20Docs/Stage%204-%20Gameplay/Stage%204%20%E2%80%94%20Gameplay%20Phase.md) | Jobs, needs, housing and story state interact. | Run a multi-day session across sleep, travel, recovery, saving and resuming with an active job. |
+| [4.1 — Player Character & Stats](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.1%20%E2%80%94%20Player%20Character%20%26%20Stats.md) | Stats, stamina, experience and skills affect play. | Test boundary values and make each skill increase apparent to the player. |
+| [4.2 — Money & Banking](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.2%20%E2%80%94%20Money%20%26%20Banking.md) | The ATM moves money between cash and bank. | Reconcile balances on save failure, recovery and maximum-value transfers. |
+| [4.3 — Inventory System](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.3%20%E2%80%94%20Inventory%20System.md) | The bag tracks quantities and weight. Food and drinks can be consumed. | Test a completely full bag, partial stacks and item removal during future save migrations. |
+| [4.4 — Phone & Communication](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.4%20%E2%80%94%20Phone%20%26%20Communication.md) | The phone offers messages, objectives and journal access. | Test long strings, small screens, navigation history and read state on restart. |
+| [4.5 — Jobs & Careers](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.5%20%E2%80%94%20Jobs%20%26%20Careers.md) | Courier, survey, taxi and mechanic shifts pay for assigned stops. | Add distinct work activities and test cancellation and promotion at every stop. |
+| [4.6 — Missions & Story](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.6%20%E2%80%94%20Missions%20%26%20Story.md) | The ferry story has required locations, a one-time reward and a finale. | Test every allowed island order and future branches for unreachable objectives. |
+| [4.7 — Health & Survival](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.7%20%E2%80%94%20Health%20%26%20Survival.md) | Food, water, rest, relaxed needs and free recovery are available. | Verify an exhausted player with an empty wallet can return to paid work on every island. |
+| [4.8 — Vehicles & Garage](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.8%20%E2%80%94%20Vehicles%20%26%20Garage.md) | One rechargeable car supports paint and storage. | Validate a second vehicle type, garage ownership and exiting beside solid walls. |
+| [4.9 — Property & Housing](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.9%20%E2%80%94%20Property%20%26%20Housing.md) | The flat, kitchen and café are ownership flags with persistent benefits. | Test room layouts, furniture placement and storage after switching homes. |
+| [4.10 — Advanced NPC AI](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.10%20%E2%80%94%20Advanced%20NPC%20AI.md) | Residents have routines and limited conversation history. | Test personality, relationships and reputation changes after several days away. |
+| [4.11 — Combat System](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.11%20%E2%80%94%20Combat%20System.md) | The ferry campaign has no combat or police encounters. | Review audience, content expectations and nonviolent paths before deciding whether to add this system. |
+| [4.12 — Save System & Polish](Plan%20Docs/Stage%204-%20Gameplay/Stage%204.12%20%E2%80%94%20Save%20System%20%26%20Polish.md) | Version 2 saves have a backup and a tested recovery path. | Test low storage, interruption during writes and upgrading real older saves in isolated profiles. |
+
+### Expansion and release
+
+| Original plan | Present in 0.1.0 | Next check or decision |
+|---|---|---|
+| [5 — Expansion Phase](Plan%20Docs/Stage%205%20-%20Expension/Stage%205%20%E2%80%94%20Expansion%20Phase.md) | Four destinations form one offline campaign. | Require a complete out-and-back journey with no lost state before expanding the world. |
+| [5.1 — World Expansion Architecture](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.1%20%E2%80%94%20World%20Expansion%20Architecture.md) | Only the current district is loaded. | Test sustained travel, cancelled loads and migration from positional island IDs to stable keys. |
+| [5.2 — New Cities](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.2%20%E2%80%94%20New%20Cities.md) | Harbor Bay, Summit Peak and Greenfield extend Nova City. | Give each city a distinct road plan and economy. Test route discovery with the map hidden. |
+| [5.3 — Airports & Fast Travel](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.3%20%E2%80%94%20Airports%20%26%20Fast%20Travel.md) | Free flights connect terminals outside active shifts. | Check all twelve directed routes, time changes, vehicle state and returning from a failed transfer. |
+| [5.4 — Countryside & Farms](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.4%20%E2%80%94%20Countryside%20%26%20Farms.md) | The player plants and harvests at Willow Farm. | Test multiple plots, saving before maturity and growth after travel and sleep. |
+| [5.5 — Mountains & Wilderness](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.5%20%E2%80%94%20Mountains%20%26%20Wilderness.md) | North Relay serves as a mountain destination. | Validate slopes, hiking paths and safe return from remote terrain before adding wilderness activities. |
+| [5.6 — Beaches & Coastlines](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.6%20%E2%80%94%20Beaches%20%26%20Coastlines.md) | The shore bounds travel and the ferry supports the story. | Test water entry, shore exit, recovery and boat boarding before allowing water traversal. |
+| [5.7 — Wildlife & Ecosystems](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.7%20%E2%80%94%20Wildlife%20%26%20Ecosystems.md) | Twenty records use one bird model and timed observation. | Test distinguishable species, population limits and repeat sightings across midnight. |
+| [5.8 — Weather & Seasons](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.8%20%E2%80%94%20Weather%20%26%20Seasons.md) | Weather affects visibility or driving. Seasons follow the clock. | Check transitions on reload, accessible cues and effects on crops before adding seasonal progression. |
+| [5.9 — Multiplayer & Co-op](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.9%20%E2%80%94%20Multiplayer%20%26%20Co-op.md) | No public sessions or shared economy are enabled. | Pass gate E including two clients claiming the same reward and reconnecting mid-shift. |
+| [5.10 — Mod Support & Workshop](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.10%20%E2%80%94%20Mod%20Support%20%26%20Workshop.md) | Player-supplied content is disabled. | Require a safe startup option and isolated saves. Test rejected, missing and incompatible content packs. |
+| [5.11 — Endgame & Post-Launch](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.11%20%E2%80%94%20Endgame%20%26%20Post-Launch.md) | The player can keep working and collecting after the crossing. | Measure voluntary returns and test optional challenges that preserve existing progress. |
+| [5.12 — Final Release & Beyond](Plan%20Docs/Stage%205%20-%20Expension/Stage%205.12%20%E2%80%94%20Final%20Release%20%26%20Beyond.md) | A test build and recovery plan exist. No store launch has occurred. | Pass gate F, rehearse a rollback and approve truthful platform-specific store copy. |

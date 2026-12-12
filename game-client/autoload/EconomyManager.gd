@@ -3,7 +3,6 @@
 ## NPC transactions feed back into market state. Supports real-life activities
 ## like jobs, shopping, property, and banking.
 extends Node
-class_name EconomyManager
 
 ## ──────────────────────────────────────────────
 ##  Signals
@@ -75,12 +74,12 @@ func get_market_info(item_id: String) -> Dictionary:
 
 ## Execute a purchase. Returns true if successful.
 func purchase(buyer_id: String, seller_id: String, item_id: String, quantity: int = 1) -> bool:
-	if not _market.has(item_id):
+	if quantity <= 0 or not _market.has(item_id):
 		DebugManager.log_warn("EconomyManager", "Unknown item: %s" % item_id)
 		return false
 	
-	var item := _market[item_id]
-	var total_cost := item.current_price * quantity
+	var item = _market[item_id]
+	var total_cost = item.current_price * quantity
 	
 	# Check buyer funds
 	if buyer_id == GameManager.player_data.get("player_id", ""):
@@ -109,11 +108,11 @@ func purchase(buyer_id: String, seller_id: String, item_id: String, quantity: in
 
 ## Execute a sale (player selling to shop/NPC)
 func sell(seller_id: String, buyer_id: String, item_id: String, quantity: int = 1) -> bool:
-	if not _market.has(item_id):
+	if quantity<=0 or not _market.has(item_id):
 		return false
 	
-	var item := _market[item_id]
-	var total_value := item.current_price * quantity * 0.7  # Shops buy at 70% market price
+	var item = _market[item_id]
+	var total_value = item.current_price * quantity * 0.7  # Shops buy at 70% market price
 	
 	if buyer_id == GameManager.player_data.get("player_id", ""):
 		GameManager.add_player_money(-total_value)
@@ -144,10 +143,10 @@ func _update_market() -> void:
 		var item: Dictionary = _market[item_id]
 		# Price moves toward equilibrium based on supply/demand ratio
 		var ratio: float = item.demand / max(item.supply, 1.0)
-		var target_price := item.base_price * ratio
+		var target_price = item.base_price * ratio
 		# Apply volatility — random walk toward target
-		var drift := (target_price - item.current_price) * 0.1
-		var noise := (randf() - 0.5) * 2.0 * item.volatility * item.current_price * PRICE_VOLATILITY
+		var drift = (target_price - item.current_price) * 0.1
+		var noise = (randf() - 0.5) * 2.0 * item.volatility * item.current_price * PRICE_VOLATILITY
 		var old_price: float = item.current_price
 		item.current_price = max(0.01, old_price + drift + noise)
 		

@@ -11,7 +11,6 @@ var _target_angle: float = 0.0
 var _pivot: Node3D
 
 func _ready() -> void:
-	super._ready()
 	prompt_text = "Press E to open/close"
 	# Create a pivot at the hinge edge
 	_pivot = Node3D.new()

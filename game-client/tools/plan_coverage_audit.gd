@@ -40,7 +40,7 @@ func scan() -> void:
     }
 
     var project_path := ProjectSettings.globalize_path(PROJECT_ROOT)
-    var plan_path := project_path.plus_file(PLAN_DOCS_RELATIVE)
+    var plan_path = project_path.path_join(PLAN_DOCS_RELATIVE)
     var plan_dir := DirAccess.open(plan_path)
     if plan_dir == null:
         push_error("PlanCoverageAudit: Cannot open plan docs path: %s" % plan_path)
@@ -50,7 +50,7 @@ func scan() -> void:
     var unique_plan_names := []
     var seen_names := {}
     for name in plan_file_names:
-        var lower_name := name.to_lower()
+        var lower_name = name.to_lower()
         if not seen_names.has(lower_name):
             seen_names[lower_name] = true
             unique_plan_names.append(name)
@@ -68,7 +68,7 @@ func scan() -> void:
         actual_name_map[actual.to_lower()] = actual
 
     for plan_name in _results["unique_plan_references"]:
-        var lower_name := plan_name.to_lower()
+        var lower_name = plan_name.to_lower()
         if actual_name_map.has(lower_name):
             _results["matched"].append({"plan": plan_name, "actual": actual_name_map[lower_name]})
         else:
@@ -102,7 +102,7 @@ func _collect_plan_file_names(dir: DirAccess, root_path: String) -> Array:
         if entry.begins_with("."):
             entry = dir.get_next()
             continue
-        var entry_path := root_path.plus_file(entry)
+        var entry_path = root_path.path_join(entry)
         if dir.current_is_dir():
             var sub_dir := DirAccess.open(entry_path)
             if sub_dir != null:
@@ -135,7 +135,7 @@ func _collect_project_files(root_path: String) -> Array:
         if entry.begins_with("."):
             entry = dir.get_next()
             continue
-        var entry_path := root_path.plus_file(entry)
+        var entry_path = root_path.path_join(entry)
         if dir.current_is_dir():
             result += _collect_project_files(entry_path)
         elif _is_project_file(entry):

@@ -62,7 +62,7 @@ func _build_roads() -> void:
 
 func _create_road_segment(road_data: Dictionary) -> void:
 	var road_script := load(ROAD_SEGMENT_SCRIPT)
-	var road := road_script.new()
+	var road = road_script.new()
 	road.road_type = _parse_road_type(road_data.get("type", "collector"))
 	var points_arr: Array = road_data.get("points", [])
 	var points: Array[Vector3] = []
@@ -138,7 +138,7 @@ func _build_spawn_markers() -> void:
 	_marker_container = Node3D.new()
 	_marker_container.name = "SpawnMarkers"
 	add_child(_marker_container)
-	var player_spawn := _city_manager.get_player_spawn()
+	var player_spawn = _city_manager.get_player_spawn()
 	_create_spawn_marker("PlayerSpawn", player_spawn, Color(0.2, 0.9, 0.2))
 	var npc_spawns: Array[Vector3] = _city_manager.get_npc_spawn_points()
 	for i in range(npc_spawns.size()):

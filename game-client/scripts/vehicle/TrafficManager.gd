@@ -100,7 +100,7 @@ func _spawn_vehicle(road: Node) -> void:
 		return
 	var vehicle_type := _pick_random_vehicle_type()
 	var script := load(AI_VEHICLE_SCRIPT)
-	var vehicle := script.new()
+	var vehicle = script.new()
 	vehicle.name = "AIVehicle_%s_%d" % [vehicle_type, active_vehicles.size()]
 	vehicle.vehicle_type = vehicle_type
 	vehicle.target_speed = VEHICLE_MAX_SPEED.get(vehicle_type, 16.0)
@@ -137,9 +137,9 @@ func _despawn_vehicle(vehicle: Node3D) -> void:
 ## ──────────────────────────────────────────────
 
 func _get_random_road_near(pos: Vector3, radius: float) -> Node:
-	if not TrafficSystem:
+	if not trafficsystem:
 		return null
-	var roads: Dictionary = TrafficSystem.get_all_roads()
+	var roads: Dictionary = trafficsystem.get_all_roads()
 	if roads.is_empty():
 		return null
 	var candidates: Array = []
@@ -220,3 +220,7 @@ func deserialize(data: Dictionary) -> void:
 	despawn_all()
 	if DebugManager:
 		DebugManager.log_info("TrafficManager", "Deserialized (vehicles will respawn)")
+
+var trafficsystem: Node:
+	get:
+		return get_node_or_null("/root/TrafficSystem")

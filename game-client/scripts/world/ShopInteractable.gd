@@ -23,7 +23,7 @@ const PROMPT_TEXT := "[E] Shop"
 ##  State
 ## ──────────────────────────────────────────────
 
-var _shop: ShopData = null
+var _shop: DistrictShopData = null
 var _shop_id: String = ""
 var _player_inside: bool = false
 var _prompt_label: Label3D = null
@@ -64,8 +64,8 @@ func _ready() -> void:
 ##  Setup
 ## ──────────────────────────────────────────────
 
-## Configure this interactable with a ShopData instance.
-func setup(shop: ShopData) -> void:
+## Configure this interactable with a DistrictShopData instance.
+func setup(shop: DistrictShopData) -> void:
 	_shop = shop
 	_shop_id = shop.shop_id
 	# Position will be applied in _ready once in the tree; also set now in case
@@ -91,8 +91,8 @@ func is_shop_open() -> bool:
 	var hour: float = WorldTime.get_hour_float() if WorldTime else 12.0
 	return _shop.is_open(hour)
 
-## Returns the ShopData this interactable represents.
-func get_shop() -> ShopData:
+## Returns the DistrictShopData this interactable represents.
+func get_shop() -> DistrictShopData:
 	return _shop
 
 ## Returns true if the player is currently inside the interaction zone.

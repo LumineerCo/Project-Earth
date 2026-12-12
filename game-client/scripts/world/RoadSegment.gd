@@ -84,7 +84,7 @@ func sample_position(t: float) -> Vector3:
 func _build_road_mesh() -> void:
 	if _mesh_instance:
 		_mesh_instance.queue_free()
-	var width := ROAD_WIDTHS[road_type]
+	var width = ROAD_WIDTHS[road_type]
 	var baked := _curve.get_baked_points()
 	if baked.size() < 2:
 		return
@@ -99,8 +99,8 @@ func _build_road_mesh() -> void:
 		elif i > 0:
 			tangent = (p - baked[i - 1]).normalized()
 		var normal := tangent.cross(Vector3.UP).normalized()
-		var left := p + normal * (width * 0.5)
-		var right := p - normal * (width * 0.5)
+		var left = p + normal * (width * 0.5)
+		var right = p - normal * (width * 0.5)
 		st.add_vertex(left)
 		st.add_vertex(right)
 	# Build triangles between consecutive segments
@@ -123,7 +123,7 @@ func _build_road_mesh() -> void:
 	var mesh := st.commit()
 	_mesh_instance = MeshInstance3D.new()
 	_mesh_instance.mesh = mesh
-	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_OFF
+	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh_instance)
 
 func _build_collision() -> void:

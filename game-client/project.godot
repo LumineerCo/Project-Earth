@@ -6,12 +6,18 @@ config_version=5
 [application]
 
 config/name="Project Earth"
-config/description="An Earth-inspired open-world life simulation game with intelligent NPCs, shared world, and real-life activity simulation."
-config/version="0.0.1-alpha"
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.06, 0.16, 0.21, 1)
+boot_splash/show_image=false
+config/description="The First Crossing • An offline life sim across four islands."
+config/version="0.1.0-alpha"
 run/main_scene="res://scenes/boot/Boot.tscn"
-config/features=ForwardPlus
+config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
+
+DebugManager="*res://autoload/DebugManager.gd"
+WorldDesignManager="*res://scripts/world/WorldDesignManager.gd"
 
 GameManager="*res://autoload/GameManager.gd"
 WorldTime="*res://autoload/WorldTime.gd"
@@ -20,7 +26,7 @@ MemoryStore="*res://autoload/MemoryStore.gd"
 EconomyManager="*res://autoload/EconomyManager.gd"
 WorldServerBridge="*res://autoload/WorldServerBridge.gd"
 SaveManager="*res://scripts/save/SaveManager.gd"
-DebugManager="*res://autoload/DebugManager.gd"
+ShopManager="*res://scripts/economy/ShopManager.gd"
 DebugConsole="*res://scripts/debug/DebugConsole.gd"
 PerformanceMonitor="*res://scripts/debug/PerformanceMonitor.gd"
 WorldInspector="*res://scripts/debug/WorldInspector.gd"
@@ -34,12 +40,18 @@ ShopUIManager="*res://scripts/ui/ShopUIManager.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/size/resizable=true
 window/size/borderless=false
 window/size/fullscreen=false
+window/size/min_width=800
+window/size/min_height=450
 window/vsync/vsync_mode=2
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
 
 [input]
 
@@ -101,7 +113,12 @@ toggle_debug={
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
+renderer/rendering_method="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
-anti_aliasing/quality/screen_space_aa=1
+anti_aliasing/quality/screen_space_aa=0
 environment/defaults/default_clear_color=Color(0.3, 0.5, 0.8, 1)
+textures/vram_compression/import_etc2_astc=true
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=false

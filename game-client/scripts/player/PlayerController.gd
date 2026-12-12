@@ -120,7 +120,7 @@ func _raycast_interactable() -> Node:
 		if c.has_method("interact"):
 			return c
 		# Check parent for interactable
-		var parent := c.get_parent()
+		var parent = c.get_parent()
 		while parent:
 			if parent.has_method("interact"):
 				return parent

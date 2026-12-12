@@ -2,7 +2,6 @@
 ## Handles opening and closing shop and ATM UI overlays.
 ## Stage 4.2 / 4.3 — UI integration scaffolding
 extends Node
-class_name ShopUIManager
 
 signal shop_ui_opened(shop_data)
 signal shop_ui_closed()
@@ -96,8 +95,8 @@ func close_inventory_ui() -> void:
 		GameManager.resume_game()
 	_log_info("Inventory UI closed")
 
-func _on_shop_ui_opened(shop_data: Dictionary) -> void:
-	open_shop_ui(shop_data)
+func _on_shop_ui_opened(shop_data: ShopData) -> void:
+	open_shop_ui(shop_data.serialize())
 
 func _on_shop_ui_closed() -> void:
 	close_shop_ui()

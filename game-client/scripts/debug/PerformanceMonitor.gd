@@ -10,7 +10,6 @@
 ##   - Static/dynamic memory
 ##   - Object counts: nodes, physics bodies, NPCs, vehicles, audio sources
 extends CanvasLayer
-class_name PerformanceMonitor
 
 ## ──────────────────────────────────────────────
 ##  Configuration
@@ -69,7 +68,7 @@ func _process(delta: float) -> void:
 	_sample_timer += delta
 	_refresh_timer += delta
 
-	if _sample_timer >= SAMPLE_INTERVAL:
+	if _visible and _sample_timer >= SAMPLE_INTERVAL:
 		_sample_timer = 0.0
 		_sample_metrics()
 
@@ -129,7 +128,7 @@ func _get_mono_font() -> Font:
 		var mono := load("res://addons/default_mono.tres") as Font
 		if mono:
 			return mono
-	return get_theme_default_font()
+	return ThemeDB.fallback_font
 
 ## ──────────────────────────────────────────────
 ##  Visibility
@@ -142,7 +141,7 @@ func toggle() -> void:
 		_refresh_display()
 	DebugManager.log_debug("PerformanceMonitor", "Overlay %s" % ("on" if _visible else "off"))
 
-func set_visible(v: bool) -> void:
+func set_overlay_visible(v: bool) -> void:
 	_visible = v
 	_root.visible = v
 
@@ -155,15 +154,15 @@ func _sample_metrics() -> void:
 	_frame_time_ms = 1000.0 / max(_fps, 1.0)
 
 	# Memory (Godot performance monitors)
-	var static_mem := Performance.get_monitor(Performance.RENDER_MEMORY_MEM_STATIC)
-	var dynamic_mem := Performance.get_monitor(Performance.RENDER_MEMORY_MEM_DYNAMIC)
+	var static_mem := Performance.get_monitor(Performance.MEMORY_STATIC)
+	var dynamic_mem := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 	_mem_static_mb = static_mem / (1024.0 * 1024.0)
 	_mem_dynamic_mb = dynamic_mem / (1024.0 * 1024.0)
 
 	# Object counts via performance monitors
 	_node_count = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_body_count = int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))
-	_area_count = int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_AREAS))
+	_area_count = _count_nodes_of_type("Area3D")
 
 	# Counts not exposed via Performance — query the tree directly.
 	_body3d_count = _count_nodes_of_type("PhysicsBody3D")
@@ -185,7 +184,7 @@ func _push_trend(buffer: Array[float], value: float) -> void:
 func _count_nodes_of_type(type_name: String) -> int:
 	var count := 0
 	var root := get_tree().root
-	for node in root.get_descendants():
+	for node in root.find_children("*", type_name, true, false):
 		if node.is_class(type_name) or node.get_class() == type_name:
 			count += 1
 	return count
@@ -241,9 +240,9 @@ func _sparkline(buffer: Array[float], min_val: float, max_val: float) -> String:
 		return ""
 	var bars := "▁▂▃▄▅▆▇█"
 	var out := ""
-	var range_val := max(max_val - min_val, 0.001)
+	var range_val = max(max_val - min_val, 0.001)
 	for v in buffer:
-		var normalized := clamp((v - min_val) / range_val, 0.0, 1.0)
+		var normalized = clamp((v - min_val) / range_val, 0.0, 1.0)
 		var idx := int(normalized * (bars.length() - 1))
 		out += bars[idx]
 	return "[color=#6cb0e0]" + out + "[/color]"

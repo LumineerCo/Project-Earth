@@ -3,6 +3,7 @@
 ## Stage 2.12 Milestone 8 (Basic Interaction)
 ## Attach to any Node3D that should respond to the player's interact action.
 extends Node3D
+class_name Interactable
 
 ## Display text shown in the HUD prompt when the player looks at this object.
 @export var prompt_text: String = "Interact"
@@ -22,8 +23,8 @@ func interact(player: Node) -> void:
 	interacted.emit(player)
 	_on_interact(player)
 	# Record in memory system
-	var my_id := entity_id if entity_id != "" else name
-	MemoryEventBus.record_simple(
+	var my_id = entity_id if entity_id != "" else name
+	MemoryEventBus.record_interaction(
 		MemoryEventType.CONVERSATION,
 		GameManager.player_data.get("player_id", "player"),
 		my_id,

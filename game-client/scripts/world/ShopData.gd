@@ -3,7 +3,7 @@
 ## and a lightweight per-shop economy state. Loaded from JSON definitions
 ## in `data/shops/nova_city_shops.json`.
 extends RefCounted
-class_name ShopData
+class_name DistrictShopData
 
 ## ──────────────────────────────────────────────
 ##  Fields
@@ -32,8 +32,8 @@ var inventory: Array[Dictionary] = []
 ##  Factory
 ## ──────────────────────────────────────────────
 
-static func from_dict(data: Dictionary) -> ShopData:
-	var shop := ShopData.new()
+static func from_dict(data: Dictionary) -> DistrictShopData:
+	var shop := DistrictShopData.new()
 	shop.shop_id = data.get("shop_id", "")
 	shop.shop_name = data.get("shop_name", "")
 	shop.shop_type = data.get("shop_type", "")

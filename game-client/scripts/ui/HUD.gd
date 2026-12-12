@@ -171,7 +171,7 @@ func _update_debug() -> void:
 		_debug_coords.text = "Pos: --"
 	_debug_state.text = "State: %s" % GameManager.GameState.keys()[GameManager.current_state]
 	_debug_time.text = "Time: %s (x%.1f)" % [WorldTime.get_time_string(), WorldTime.time_scale]
-	_update_streaming_debug(p if (_player and is_instance_valid(_player)) else Vector3.ZERO)
+	_update_streaming_debug(_player.global_position if (_player and is_instance_valid(_player)) else Vector3.ZERO)
 
 ## ──────────────────────────────────────────────
 ##  Streaming Debug
@@ -180,14 +180,14 @@ func _update_debug() -> void:
 func _update_streaming_debug(player_pos: Vector3) -> void:
 	if _debug_streaming == null:
 		return
-	var mgr := _get_scale_manager()
+	var mgr = _get_scale_manager()
 	if mgr == null:
 		_debug_streaming.text = "Streaming: --"
 		return
-	var chunk := mgr.world_to_chunk(player_pos)
+	var chunk = mgr.world_to_chunk(player_pos)
 	var loaded := 0
 	var loading := 0
-	var streamer := _get_chunk_streamer()
+	var streamer = _get_chunk_streamer()
 	if streamer != null:
 		loaded = streamer.get_loaded_chunk_count()
 		loading = streamer.get_loading_chunk_count()

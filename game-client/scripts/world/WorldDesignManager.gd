@@ -25,7 +25,7 @@ func load_design() -> void:
 		return
 	var text := file.get_as_text()
 	file.close()
-	var parsed := JSON.parse_string(text)
+	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		planet_name = parsed.get("name", "Unknown Planet")
 		planet_type = parsed.get("planet_type", "rocky")

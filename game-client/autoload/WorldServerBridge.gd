@@ -3,7 +3,6 @@
 ## runs the same server logic embedded (offline mode). Manages connection,
 ## state sync, and graceful fallback.
 extends Node
-class_name WorldServerBridge
 
 ## ──────────────────────────────────────────────
 ##  Enums & Signals
@@ -85,7 +84,7 @@ func start_offline() -> void:
 	# Start embedded local server
 	if not _local_server:
 		_local_server = ClassDB.instantiate("LocalWorldServer") if ClassDB.class_exists("LocalWorldServer") else null
-	DebugManager.log_info("WorldServerBridge", "Started in OFFLINE mode (embedded server)")
+	DebugManager.log_info("WorldServerBridge", "Local offline session started")
 
 func connect_to_server(url: String = DEFAULT_SERVER_URL, token: String = "") -> void:
 	server_url = url

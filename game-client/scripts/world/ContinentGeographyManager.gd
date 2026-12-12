@@ -23,7 +23,7 @@ func load_geography() -> void:
 		return
 	var text := file.get_as_text()
 	file.close()
-	var parsed := JSON.parse_string(text)
+	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		planet_rules = parsed.get("planet_rules", {})
 		oceans = parsed.get("oceans", [])

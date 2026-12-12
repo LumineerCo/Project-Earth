@@ -2,7 +2,6 @@
 ## Grid-based inventory, stacking, weight limits, and persistence.
 ## Stage 4.3 — Inventory System
 extends Node
-class_name InventorySystem
 
 signal inventory_changed
 signal item_added(item_id: String, count: int)
@@ -29,54 +28,43 @@ func reset_inventory() -> void:
 func clear_inventory() -> void:
 	reset_inventory()
 
-func add_item(item_data: ItemData, count: int = 1) -> int:
-	if item_data == null or count <= 0:
-		return count
-
-	var remaining := count
-	if item_data.max_stack > 1:
-		for slot in slots:
-			if slot["item_id"] == item_data.item_id and slot["count"] < item_data.max_stack:
-				var space := item_data.max_stack - slot["count"]
-				var to_add := min(remaining, space)
-				slot["count"] += to_add
-				remaining -= to_add
-				if remaining <= 0:
-					_emit_changes()
-					item_added.emit(item_data.item_id, count)
-					return 0
-
+func room_for(item: ItemData) -> int:
+	if item == null or item.weight < 0 or item.max_stack < 1:
+		return 0
+	var limit := 0
 	for slot in slots:
-		if slot["item_id"] == "":
-			var addable := remaining
-			var available_weight := max_weight - _get_current_weight()
-			if available_weight <= 0.0:
-				break
-			var max_count := int(floor(available_weight / item_data.weight))
-			if max_count <= 0:
-				break
-			if item_data.max_stack > 1:
-				max_count = min(max_count, item_data.max_stack)
-			var to_add := min(remaining, max_count)
-			slot["item_id"] = item_data.item_id
-			slot["count"] = to_add
-			slot["item_data"] = item_data
-			remaining -= to_add
-			if remaining <= 0:
-				break
+		if slot.item_id == "" or slot.item_id == item.item_id:
+			limit += item.max_stack - int(slot.count)
+	if item.weight > 0:
+		limit = mini(limit, floori((max_weight - _get_current_weight() + 0.00001) / item.weight))
+	return maxi(0, limit)
 
-	_emit_changes()
-	if remaining < count:
-		item_added.emit(item_data.item_id, count - remaining)
-	return remaining
+func add_item(item_data: ItemData, count: int = 1) -> int:
+	var accepted := mini(room_for(item_data), count)
+	if accepted <= 0:
+		return count
+	var remaining := accepted
+	for target in [item_data.item_id, ""]:
+		for slot in slots:
+			if slot.item_id == target:
+				var amount := mini(item_data.max_stack - int(slot.count), remaining)
+				slot.item_id = item_data.item_id
+				slot.item_data = item_data
+				slot.count += amount
+				remaining -= amount
+				if remaining == 0:
+					_emit_changes()
+					item_added.emit(item_data.item_id, accepted)
+					return count - accepted
+	return count
 
 func remove_item(item_id: String, count: int = 1) -> bool:
-	if item_id == "" or count <= 0:
+	if item_id == "" or count <= 0 or not has_item(item_id, count):
 		return false
 	var remaining := count
 	for slot in slots:
 		if slot["item_id"] == item_id:
-			var to_remove := min(remaining, slot["count"])
+			var to_remove := mini(remaining, slot["count"])
 			slot["count"] -= to_remove
 			remaining -= to_remove
 			if slot["count"] <= 0:
@@ -106,7 +94,7 @@ func get_item_count(item_id: String) -> int:
 func use_item(slot_index: int) -> void:
 	if slot_index < 0 or slot_index >= slots.size():
 		return
-	var slot := slots[slot_index]
+	var slot = slots[slot_index]
 	if slot["item_id"] == "" or slot["item_data"] == null:
 		return
 	var item_data := slot["item_data"] as ItemData
@@ -158,10 +146,10 @@ func deserialize(data: Dictionary) -> void:
 	max_slots = data.get("max_slots", max_slots)
 	max_weight = data.get("max_weight", max_weight)
 	slots.clear()
-	var slot_data := data.get("slots", [])
+	var slot_data = data.get("slots", [])
 	for slot_dict in slot_data:
-		var item_id := slot_dict.get("item_id", "")
-		var count := slot_dict.get("count", 0)
+		var item_id = slot_dict.get("item_id", "")
+		var count := int(slot_dict.get("count", 0))
 		var item_data := ItemDatabase.get_item(item_id)
 		slots.append({"item_id": item_id, "count": count, "item_data": item_data})
 	update_weight_capacity()

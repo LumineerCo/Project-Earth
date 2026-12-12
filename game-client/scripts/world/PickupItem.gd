@@ -8,7 +8,6 @@ extends Interactable
 @export var quantity: int = 1
 
 func _ready() -> void:
-	super._ready()
 	prompt_text = "Press E to pick up %s" % item_name
 
 func _on_interact(_player: Node) -> void:

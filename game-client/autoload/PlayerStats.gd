@@ -2,15 +2,14 @@
 ## Player health, stamina, hunger, thirst, energy, skills, and progression.
 ## Stage 4.1 — Player Character & Stats
 extends Node
-class_name PlayerStats
 
 signal stat_changed(stat_name: String, value: float)
 signal skill_leveled_up(skill_name: String, new_level: int)
 signal player_died
 
-const HUNGER_RATE := 1.0 / 30.0
-const THIRST_RATE := 1.0 / 20.0
-const ENERGY_RATE := 1.0 / 60.0
+const HUNGER_RATE := 1.0 / 6.0
+const THIRST_RATE := 1.0 / 5.0
+const ENERGY_RATE := 1.0 / 8.0
 const HEALTH_REGEN_RATE := 1.0
 const STAMINA_REGEN_RATE := 5.0
 const STAMINA_PENALTY_RATE := 2.0
@@ -125,7 +124,7 @@ func _check_death() -> void:
 func _modify_stat(stat_name: String, amount: float) -> void:
 	if not stats.has(stat_name):
 		return
-	var old_val := stats[stat_name]
+	var old_val: float = stats[stat_name]
 	stats[stat_name] = clamp(stats[stat_name] + amount, 0.0, max_stats[stat_name])
 	if abs(stats[stat_name] - old_val) > 0.01:
 		stat_changed.emit(stat_name, stats[stat_name])

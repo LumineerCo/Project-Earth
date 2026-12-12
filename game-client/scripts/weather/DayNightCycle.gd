@@ -51,9 +51,9 @@ func _process(_delta: float) -> void:
 
 func _update_cycle() -> void:
 	# WorldTime.hours is 0.0-24.0
-	var hour := WorldTime.hours
+	var hour = WorldTime.hours
 	# Sun angle: 0 at midnight (below horizon), 90 at noon (overhead)
-	var sun_angle := (hour - 6.0) / 12.0 * 180.0  # 6am=0°, 6pm=180°
+	var sun_angle = (hour - 6.0) / 12.0 * 180.0  # 6am=0°, 6pm=180°
 	if _sun:
 		_sun.rotation_degrees.x = -sun_angle + 90.0
 		_sun.light_energy = _compute_sun_energy(hour)

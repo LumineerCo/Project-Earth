@@ -23,5 +23,6 @@ desktop.ini
 # Compiled scripts
 *.gdc
 
-# Export presets (keep config, ignore builds)
-export_presets.cfg
+# This project uses path-based script references.
+*.gd.uid
+export_credentials.cfg

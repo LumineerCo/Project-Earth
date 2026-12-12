@@ -33,7 +33,7 @@ enum {
 }
 
 ## Returns a human-readable name for an event type
-static func get_name(event_type: int) -> String:
+static func event_name(event_type: int) -> String:
 	var keys := _get_keys()
 	if event_type >= 0 and event_type < keys.size():
 		return keys[event_type]

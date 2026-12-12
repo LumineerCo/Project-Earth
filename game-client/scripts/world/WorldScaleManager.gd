@@ -46,7 +46,7 @@ func load_scale_data() -> void:
 		return
 	var text := file.get_as_text()
 	file.close()
-	var parsed := JSON.parse_string(text)
+	var parsed = JSON.parse_string(text)
 	if not parsed is Dictionary:
 		DebugManager.log_error("WorldScaleManager", "Failed to parse %s" % SCALE_PATH)
 		return

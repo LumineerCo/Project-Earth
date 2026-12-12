@@ -66,7 +66,7 @@ func despawn_all() -> void:
 func _manage_population() -> void:
 	if not _player or not is_instance_valid(_player):
 		return
-	var player_pos := _player.global_position
+	var player_pos = _player.global_position
 	# Despawn NPCs beyond despawn radius
 	for npc_id in _active_npcs.keys():
 		var npc: Node = _active_npcs[npc_id]
@@ -85,11 +85,11 @@ func _manage_population() -> void:
 func _find_valid_spawn_point(player_pos: Vector3) -> Vector3:
 	# Try city spawn points first if NovaCityManager is available
 	if has_node("/root/NovaCityManager"):
-		var city_spawn := NovaCityManager.get_random_npc_spawn()
+		var city_spawn = get_node("/root/NovaCityManager").get_random_npc_spawn()
 		if city_spawn != Vector3.ZERO:
 			# Offset slightly so NPCs don't stack
 			var offset := Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))
-			var pos := city_spawn + offset
+			var pos = city_spawn + offset
 			if not _is_in_camera_view(pos):
 				return pos
 	# Fallback: pick a random point on a ring around the player
@@ -114,14 +114,18 @@ func _spawn_npc(spawn_pos: Vector3) -> void:
 	npc.global_position = spawn_pos
 	# Simple visual: a capsule
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = CapsuleMesh.new(0.3, 1.6)
+	mesh.mesh = CapsuleMesh.new()
+	mesh.mesh.radius = 0.3
+	mesh.mesh.height = 1.6
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(randf(), randf(), randf())
 	mesh.material_override = mat
 	npc.add_child(mesh)
 	# Collision
 	var col := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new(0.3, 1.6)
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.3
+	shape.height = 1.6
 	col.shape = shape
 	npc.add_child(col)
 	# Set data

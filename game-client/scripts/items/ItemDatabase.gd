@@ -2,7 +2,6 @@
 ## Simple item registry for inventory and item lookups.
 ## Stage 4.3 — Inventory System
 extends Node
-class_name ItemDatabase
 
 var items: Dictionary = {}
 const ITEMS_PATH := "res://data/items/"
@@ -22,6 +21,7 @@ func load_items() -> void:
 		if file_name.begins_with("."):
 			file_name = dir.get_next()
 			continue
+		file_name = file_name.trim_suffix(".remap")
 		if file_name.ends_with(".tres") or file_name.ends_with(".res"):
 			var path := ITEMS_PATH + file_name
 			var resource := ResourceLoader.load(path)

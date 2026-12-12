@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://nova_city_scene_001"]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/NovaCity.gd" id="1_nova_city"]
 

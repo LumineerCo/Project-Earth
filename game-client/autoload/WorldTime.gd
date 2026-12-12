@@ -2,7 +2,6 @@
 ## Manages the game world clock. Supports real-time mode (1 real sec = 1 game sec)
 ## and accelerated mode. Drives NPC schedules, economy ticks, and weather.
 extends Node
-class_name WorldTime
 
 ## ──────────────────────────────────────────────
 ##  Signals

@@ -2,6 +2,7 @@
 ## A graph of road intersections and segments for A* vehicle pathfinding.
 ## Stage 3.2 + Stage 3.8 (NavMesh & Pathfinding)
 extends Node
+class_name RoadNetwork
 
 ## ──────────────────────────────────────────────
 ##  Node structure
@@ -20,7 +21,8 @@ class Intersection:
 ## ──────────────────────────────────────────────
 
 var _intersections: Dictionary = {}  # id → Intersection
-var _segments: Array[Node] = []  # RoadSegment nodesvar _road_map: Dictionary = {}  # road_id → [start_intersection_id, end_intersection_id]
+var _segments: Array[Node] = []  # RoadSegment nodes
+var _road_map: Dictionary = {}  # road_id → [start_intersection_id, end_intersection_id]
 var _intersection_roads: Dictionary = {}  # intersection_id → [road_id]
 ## ──────────────────────────────────────────────
 ##  Public API
@@ -31,7 +33,7 @@ func add_intersection(id: String, pos: Vector3) -> void:
 		return
 	_intersections[id] = Intersection.new(id, pos)
 
-func connect(a: String, b: String) -> void:
+func link_intersections(a: String, b: String) -> void:
 	if not _intersections.has(a) or not _intersections.has(b):
 		return
 	var ia: Intersection = _intersections[a]
@@ -83,9 +85,9 @@ func find_path(start_id: String, goal_id: String) -> Array[String]:
 	while open_set.size() > 0:
 		# Find lowest f_score in open_set
 		var current := open_set[0]
-		var lowest_f := f_score.get(current, INF)
+		var lowest_f = f_score.get(current, INF)
 		for id in open_set:
-			var f := f_score.get(id, INF)
+			var f = f_score.get(id, INF)
 			if f < lowest_f:
 				current = id
 				lowest_f = f
@@ -94,7 +96,7 @@ func find_path(start_id: String, goal_id: String) -> Array[String]:
 		open_set.erase(current)
 		var ci: Intersection = _intersections[current]
 		for neighbor in ci.connections:
-			var tentative_g := g_score.get(current, INF) + _edge_cost(current, neighbor)
+			var tentative_g = g_score.get(current, INF) + _edge_cost(current, neighbor)
 			if tentative_g < g_score.get(neighbor, INF):
 				came_from[neighbor] = current
 				g_score[neighbor] = tentative_g

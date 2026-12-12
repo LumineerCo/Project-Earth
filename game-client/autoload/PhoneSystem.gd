@@ -1,7 +1,6 @@
 ## PhoneSystem.gd
 ## Lightweight phone and notifications scaffold for Stage 4.4.
 extends Node
-class_name PhoneSystem
 
 signal notification_added(title: String, message: String)
 signal app_opened(app_name: String)
@@ -19,6 +18,8 @@ func add_notification(title: String, message: String) -> void:
 		"timestamp": Time.get_unix_time_from_system(),
 	}
 	notifications.append(entry)
+	if notifications.size() > 24:
+		notifications.pop_front()
 	notification_added.emit(title, message)
 
 func open_app(app_name: String) -> void:
@@ -35,5 +36,5 @@ func serialize() -> Dictionary:
 	}
 
 func deserialize(data: Dictionary) -> void:
-	notifications = data.get("notifications", notifications)
+	notifications.assign(data.get("notifications", []))
 	active_app = data.get("active_app", active_app)

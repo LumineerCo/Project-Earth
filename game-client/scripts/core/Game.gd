@@ -1,357 +1,349 @@
 ## Game.gd
-## Main game scene — hosts the world, player, NPCs, and UI.
+## Own the island session, paused UI, local saves and movement.
+## Stages 3.12, 4 and 5
 extends Node
 
-## ──────────────────────────────────────────────
-##  Configuration
-## ──────────────────────────────────────────────
-
-const PLAYER_SCENE := "res://scenes/player/Player.tscn"
-const HUD_SCRIPT := "res://scripts/ui/HUD.gd"
-const PAUSE_MENU_SCRIPT := "res://scripts/ui/PauseMenu.gd"
-const ATM_UI_SCENE := "res://scenes/ui/ATMUI.tscn"
-const INVENTORY_UI_SCENE := "res://scenes/ui/InventoryUI.tscn"
-
-## ──────────────────────────────────────────────
-##  State
-## ──────────────────────────────────────────────
-
-var _player: CharacterBody3D = null
-var _elapsed: float = 0.0
-var _hud: CanvasLayer = null
-var _pause_menu: CanvasLayer = null
-var _atm_ui: Control = null
-var _inventory_ui: Control = null
-
-## ──────────────────────────────────────────────
-##  Lifecycle
-## ──────────────────────────────────────────────
+const SAVE_INTERVAL := 30.0
+const WALK := 5.8
+const DRIVE := 15.0
+var life := IslandLife.new()
+var world: IslandWorld
+var ui := IslandHUD.new()
+var has_save := false
+var save_problem := false
+var in_game := false
+var running := false
+var menus: Array[String] = []
+var autosave := 0.0
+var stick_id := -1
+var jump_time := 0.0
+var tone := AudioStreamPlayer.new()
+var chime := AudioStreamWAV.new()
+var brake := 0.0
 
 func _ready() -> void:
-	GameManager.set_state(GameManager.GameState.PLAYING)
-	_setup_ui()
-	_spawn_player()
-	_setup_world()
-	_setup_prototype_content()
-	_setup_npc_manager()
-	_setup_day_night_cycle()
-	DebugManager.log_info("Game", "Game scene started")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().auto_accept_quit = false
+	PlayerStats.player_died.connect(_recover)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(ui)
+	ui.setup(self,life)
+	add_child(tone)
+	_make_sound()
+	_show_title()
+	# Automated journeys use the same scene and callbacks as normal play.
+	if OS.is_debug_build() and "--journey-test" in OS.get_cmdline_user_args():
+		var test: Node = load("res://tests/Journey.gd").new()
+		add_child(test)
+		test.call_deferred("run",self)
 
-func _process(_delta: float) -> void:
-	# ESC handled by PauseMenu now — no duplicate toggle here
-	pass
+func _make_sound() -> void:
+	var bytes := PackedByteArray()
+	for n in 4000:
+		var t := n / 22050.0
+		var hz := 523.25 if n < 2000 else 783.99
+		var env := sin(PI*(n%2000)/2000.0)
+		bytes.append(int(25*sin(TAU*hz*t)*env) & 255)
+	chime.mix_rate = 22050
+	chime.format = AudioStreamWAV.FORMAT_8_BITS
+	chime.data = bytes
+	tone.stream = chime
 
-## ──────────────────────────────────────────────
-##  Setup
-## ──────────────────────────────────────────────
+func _show_title() -> void:
+	in_game = false
+	has_save = SaveManager.has_save(0)
+	save_problem = not has_save and (FileAccess.file_exists(SaveManager._slot_path(0)) or FileAccess.file_exists(SaveManager._slot_path(0)+".bak"))
+	life.begin()
+	_rebuild()
+	menus.clear()
+	_page("title")
 
-func _setup_ui() -> void:
-	# HUD
-	_hud = CanvasLayer.new()
-	_hud.name = "HUD"
-	_hud.set_script(load(HUD_SCRIPT))
-	add_child(_hud)
-	# Pause menu
-	_pause_menu = CanvasLayer.new()
-	_pause_menu.name = "PauseMenu"
-	_pause_menu.set_script(load(PAUSE_MENU_SCRIPT))
-	add_child(_pause_menu)
-	# ATM UI
-	var atm_scene := load(ATM_UI_SCENE)
-	if atm_scene:
-		_atm_ui = atm_scene.instantiate()
-		_atm_ui.name = "ATMUI"
-		add_child(_atm_ui)
-		if has_node("/root/ShopUIManager"):
-			ShopUIManager.register_atm_ui(_atm_ui)
-	# Inventory UI
-	var inventory_scene := load(INVENTORY_UI_SCENE)
-	if inventory_scene:
-		_inventory_ui = inventory_scene.instantiate()
-		_inventory_ui.name = "InventoryUI"
-		add_child(_inventory_ui)
-		if has_node("/root/ShopUIManager"):
-			ShopUIManager.register_inventory_ui(_inventory_ui)
+func _rebuild() -> void:
+	if world:
+		remove_child(world)
+		world.queue_free()
+	world = IslandWorld.new()
+	add_child(world)
+	world.construct(life)
+	world.preview = not in_game
+	if not world.can_enter(life.pos,1.25 if life.state.driving else 0.42):
+		life.pos = life.point("dispatch")
+		life.state.driving = false
+	WorldInspector.set_player(world.avatar)
+	jump_time = 0
+	running = false
+	autosave = 0
+	world.advance(0,Vector2.ZERO,0)
 
-func _spawn_player() -> void:
-	var player_scene := load(PLAYER_SCENE)
-	if player_scene:
-		_player = player_scene.instantiate()
-		_player.position = Vector3(0, 1.0, 0)
-		add_child(_player)
-		if _hud:
-			_hud.set_player(_player)
-		DebugManager.log_info("Game", "Player spawned")
+func _start(resume: bool) -> void:
+	if resume:
+		if not SaveManager.load_game(0):
+			ui.say("Could not load the journey.")
+			return
 	else:
-		DebugManager.log_error("Game", "Cannot load player scene: %s" % PLAYER_SCENE)
+		life.begin()
+	in_game = true
+	_rebuild()
+	_close()
+	if resume:
+		ui.say("Recovered previous checkpoint." if SaveManager.recovered else "Welcome back to "+life.region.name)
+	else:
+		ui.say("Meet Mira at Dispatch. Press E or tap Dispatch.")
+		_save()
 
-func _setup_world() -> void:
-	# Ground collision
-	var ground := StaticBody3D.new()
-	ground.name = "Ground"
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(200, 1, 200)
-	col.shape = box
-	ground.add_child(col)
-	ground.position = Vector3(0, -0.5, 0)
-	add_child(ground)
-	
-	# Visual floor
-	var mesh_instance := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(200, 200)
-	mesh_instance.mesh = plane
-	mesh_instance.position = Vector3(0, 0, 0)
-	add_child(mesh_instance)
-	
-	# Sun (directional light)
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.rotation = Vector3(deg_to_rad(-45), deg_to_rad(30), 0)
-	sun.light_energy = 1.5
-	sun.shadow_enabled = true
-	add_child(sun)
-	
-	# Sky environment
-	var sky := WorldEnvironment.new()
-	sky.name = "WorldEnvironment"
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky_mat := Sky.new()
-	var proc_sky := ProceduralSkyMaterial.new()
-	sky_mat.sky_material = proc_sky
-	env.sky = sky_mat
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.3
-	sky.environment = env
-	add_child(sky)
-	
-	DebugManager.log_info("Game", "World setup complete")
+func _page(next: String) -> void:
+	ui.page = next
+	ui.hits.clear()
+	ui.focus = -1
+	ui.stick = Vector2.ZERO
+	stick_id = -1
+	if next == "":
+		GameManager.set_state(GameManager.GameState.PLAYING)
+	else:
+		GameManager.set_state(GameManager.GameState.PAUSED)
+	ui.queue_redraw()
 
-## ──────────────────────────────────────────────
-##  Prototype Content (Stage 2.12 Milestone 4)
-## ──────────────────────────────────────────────
+func _push(next: String) -> void:
+	menus.append(ui.page)
+	_page(next)
 
-func _setup_prototype_content() -> void:
-	# Road segment
-	_create_road(Vector3(0, 0.01, 20), Vector2(8, 40))
-	# A few trees
-	for i in range(8):
-		var x := -15.0 + (i % 4) * 10.0
-		var z := -15.0 + (i / 4) * 10.0
-		_create_tree(Vector3(x, 0, z))
-	# A simple building (box)
-	_create_building(Vector3(15, 0, -10), Vector3(8, 6, 8))
-	# Interactable door on the building
-	_create_door(Vector3(15, 1.5, -6))
-	# Light switch inside
-	_create_light_switch(Vector3(14, 1.5, -8))
-	# ATM terminal
-	_create_atm(Vector3(5, 0.5, 8))
-	# Pickup items
-	_create_pickup(Vector3(-5, 0.5, 5), "apple", "Apple", 1)
-	_create_pickup(Vector3(-3, 0.5, 5), "coin", "Coin", 5)
-	_create_pickup(Vector3(-1, 0.5, 5), "key", "Key", 1)
-	DebugManager.log_info("Game", "Prototype content spawned")
+func _close() -> void:
+	menus.clear()
+	_page("")
 
-func _create_road(pos: Vector3, size: Vector2) -> void:
-	var road := StaticBody3D.new()
-	road.name = "Road"
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(size.x, 0.1, size.y)
-	col.shape = shape
-	road.add_child(col)
-	road.position = pos
-	add_child(road)
-	# Visual
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = size
-	mesh.mesh = plane
-	mesh.position = pos
-	mesh.position.y += 0.02
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.2, 0.2)
-	plane.material = mat
-	add_child(mesh)
+func _back() -> void:
+	if ui.page == "title":
+		return
+	if ui.page == "":
+		_push("pause")
+	else:
+		_page(menus.pop_back() if not menus.is_empty() else ("" if in_game else "title"))
 
-func _create_tree(pos: Vector3) -> void:
-	var tree := StaticBody3D.new()
-	tree.name = "Tree"
-	tree.position = pos
-	# Trunk
-	var trunk_col := CollisionShape3D.new()
-	var trunk_shape := CylinderShape3D.new()
-	trunk_shape.radius = 0.3
-	trunk_shape.height = 3.0
-	trunk_col.shape = trunk_shape
-	trunk_col.position = Vector3(0, 1.5, 0)
-	tree.add_child(trunk_col)
-	# Trunk visual
-	var trunk_mesh := MeshInstance3D.new()
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.3
-	trunk.bottom_radius = 0.4
-	trunk.height = 3.0
-	trunk_mesh.mesh = trunk
-	trunk_mesh.position = Vector3(0, 1.5, 0)
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.4, 0.25, 0.1)
-	trunk.material = bark
-	tree.add_child(trunk_mesh)
-	# Foliage
-	var foliage_mesh := MeshInstance3D.new()
-	var foliage := SphereMesh.new()
-	foliage.radius = 2.0
-	foliage.height = 4.0
-	foliage_mesh.mesh = foliage
-	foliage_mesh.position = Vector3(0, 4.5, 0)
-	var leaf := StandardMaterial3D.new()
-	leaf.albedo_color = Color(0.1, 0.5, 0.1)
-	foliage.material = leaf
-	tree.add_child(foliage_mesh)
-	add_child(tree)
+func _save() -> bool:
+	if not in_game:
+		return false
+	autosave = 0
+	if not SaveManager.save_game(0):
+		ui.say("Save failed. Keep playing and retry from Pause.")
+		return false
+	has_save = true
+	return true
 
-func _create_building(pos: Vector3, size: Vector3) -> void:
-	var building := StaticBody3D.new()
-	building.name = "Building"
-	building.position = pos
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	col.shape = shape
-	col.position = Vector3(0, size.y / 2.0, 0)
-	building.add_child(col)
-	# Visual
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.position = Vector3(0, size.y / 2.0, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.7, 0.65, 0.6)
-	box.material = mat
-	building.add_child(mesh)
-	add_child(building)
+func _notification(what: int) -> void:
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if not in_game or _save():
+			get_tree().quit()
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if in_game:
+			if ui.page=="":
+				_push("pause")
+			_save()
 
-func _create_door(pos: Vector3) -> void:
-	var door := load("res://scripts/world/Door.gd").new()
-	door.name = "Door"
-	door.position = pos
+func _input(event: InputEvent) -> void:
+	if not is_node_ready() or not world or DebugConsole.is_open():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		_key(event.keycode)
+	elif event is InputEventScreenTouch:
+		_pointer(event.index,event.position,event.pressed)
+	elif event is InputEventScreenDrag and stick_id==event.index:
+		_stick(event.position)
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		_pointer(64,event.position,event.pressed)
+	elif event is InputEventMouseMotion:
+		ui.pointer = event.position
+		ui.focus = -1
+		if stick_id==64:
+			_stick(event.position)
 
-func _create_atm(pos: Vector3) -> void:
-	var atm := load("res://scripts/economy/ATMInteractable.gd").new()
-	atm.name = "ATM"
-	atm.position = pos
-	atm.atm_id = "atm_prototype"
-	atm.interaction_prompt = "Press E to use ATM"
-	atm.monitoring = true
-	# Collision shape for the ATM interactable (Area3D detection zone)
-	var col := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = Vector3(1.2, 1.8, 0.5)
-	col.shape = box_shape
-	atm.add_child(col)
-	# Simple visual for the ATM
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.0, 1.8, 0.4)
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.18, 0.2)
-	box.material = mat
-	atm.add_child(mesh)
-	add_child(atm)
-	# Door visual
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(2.0, 3.0, 0.2)
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.5, 0.3, 0.15)
-	box.material = mat
-	door.add_child(mesh)
-	# Door collision
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 3.0, 0.2)
-	col.shape = shape
-	door.add_child(col)
-	add_child(door)
+func _key(key: Key) -> void:
+	if key == KEY_ESCAPE:
+		_back()
+		return
+	if ui.page != "":
+		if ui.hits.is_empty():
+			return
+		if key in [KEY_DOWN,KEY_RIGHT,KEY_UP,KEY_LEFT,KEY_TAB]:
+			ui.pointer = -Vector2.ONE
+			var step := -1 if key in [KEY_UP,KEY_LEFT] else 1
+			ui.focus = posmod(ui.focus+step,ui.hits.size()) if ui.focus>=0 else 0
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			var index := maxi(0,ui.focus)
+			if ui.focus<0 and ui.hits[0].id=="back" and ui.hits.size()>1:
+				index = 1
+			choose(ui.hits[index].id)
+		elif (key==KEY_M and ui.page=="map") or (key==KEY_P and ui.page=="phone") or (key==KEY_I and ui.page=="bag"):
+			_back()
+		return
+	var keys := {KEY_M:"map",KEY_P:"phone",KEY_I:"bag",KEY_E:"use",KEY_SPACE:"jump",KEY_V:"ride",KEY_F5:"save"}
+	if key in keys:
+		choose(keys[key])
 
-func _create_light_switch(pos: Vector3) -> void:
-	var sw := load("res://scripts/world/LightSwitch.gd").new()
-	sw.name = "LightSwitch"
-	sw.position = pos
-	# Switch visual
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.3, 0.5, 0.1)
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.WHITE
-	box.material = mat
-	sw.add_child(mesh)
-	# A ceiling light that the switch controls
-	var light := OmniLight3D.new()
-	light.name = "RoomLight"
-	light.position = pos + Vector3(1, 2, -1)
-	light.light_energy = 1.0
-	light.range = 10.0
-	add_child(light)
-	sw.light_node_path = sw.get_path_to(light)
-	add_child(sw)
+func _pointer(id: int, p: Vector2, down: bool) -> void:
+	if not down:
+		if stick_id==id:
+			stick_id = -1
+			ui.stick = Vector2.ZERO
+		return
+	var action := ui.hit(p)
+	if action != "":
+		choose(action)
+	elif ui.page == "" and p.distance_to(Vector2(137,ui.size.y-135))<120:
+		stick_id = id
+		_stick(p)
 
-func _create_pickup(pos: Vector3, item_id: String, item_name: String, qty: int) -> void:
-	var pickup := load("res://scripts/world/PickupItem.gd").new()
-	pickup.name = "Pickup_%s" % item_id
-	pickup.position = pos
-	pickup.item_id = item_id
-	pickup.item_name = item_name
-	pickup.quantity = qty
-	# Visual
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.4, 0.4, 0.4)
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 0.8, 0.2)
-	mat.emission_enabled = true
-	mat.emission = Color(0.5, 0.4, 0.1)
-	mat.emission_energy_multiplier = 0.5
-	box.material = mat
-	pickup.add_child(mesh)
-	add_child(pickup)
+func _stick(p: Vector2) -> void:
+	ui.stick = ((p-Vector2(137,ui.size.y-135))/68).limit_length()
 
-## ──────────────────────────────────────────────
-##  Stage 3: NPC Manager & Day-Night Cycle
-## ──────────────────────────────────────────────
+func _use() -> void:
+	if life.closest() != "":
+		_push("site")
+	elif world.near_person() != "":
+		_report(life.talk(world.near_person()))
+	else:
+		ui.say("Move closer to a mint pad or resident. M opens your map.")
 
-func _setup_npc_manager() -> void:
-	if NPCManager and _player and is_instance_valid(_player):
-		NPCManager.set_player(_player)
-		DebugManager.log_info("Game", "NPCManager linked to player")
+func _report(msg: String, close := true) -> void:
+	if close:
+		_close()
+	if msg != "":
+		PhoneSystem.add_notification(life.region.name,msg)
+		ui.say(msg)
+		if life.state.sound:
+			tone.play()
+	_save()
 
-func _setup_day_night_cycle() -> void:
-	var cycle := Node3D.new()
-	cycle.set_script(load("res://scripts/weather/DayNightCycle.gd"))
-	cycle.name = "DayNightCycle"
-	# Link to existing sun and world environment
-	var sun := get_node_or_null("Sun")
-	var env := get_node_or_null("WorldEnvironment")
-	if sun:
-		cycle.sun_path = cycle.get_path_to(sun)
-	if env:
-		cycle.sky_path = cycle.get_path_to(env)
-	add_child(cycle)
-	DebugManager.log_info("Game", "Day-night cycle initialized")
+func choose(command: String) -> void:
+	var key := command.get_slice("/",0)
+	var arg := command.get_slice("/",1)
+	var s := life.state
+	match key:
+		"notices":
+			ui.load_notices()
+			_push("notices")
+		"previous_notice": ui.notice_index = maxi(0,ui.notice_index-1)
+		"next_notice": ui.notice_index = mini(ui.notices.size()-1,ui.notice_index+1)
+		"back": _back()
+		"close": _close()
+		"confirm","guide","credits","license","pause","map","phone","bag","settings","profile","journal","messages":
+			ui.message_index = 0
+			_push(key)
+		"new": _start(false)
+		"continue": _start(true)
+		"title":
+			if _save():
+				_show_title()
+		"quit":
+			if _save():
+				get_tree().quit()
+		"save":
+			if _save():
+				ui.say("Journey saved.")
+		"sound","shadows","assist":
+			s[key] = not s[key]
+			_save()
+		"run": running = not running
+		"jump":
+			if s.driving:
+				brake = 0.45
+			elif jump_time <= 0 and PlayerStats.stats.stamina>=8:
+				jump_time = 0.62
+				PlayerStats.set_stat("stamina",PlayerStats.stats.stamina-8)
+		"use": _use()
+		"job": _report(life.start_shift(arg))
+		"stop": _report(life.finish_stop())
+		"ride":
+			if not s.driving and s.car and not world.can_enter(life.pos,1.25):
+				ui.say("Step onto the road to call your car.")
+			else:
+				_report(life.ride())
+		"cancel":
+			s.job = ""
+			s.step = 0
+			s.pin = ""
+			_report("Shift cancelled. No pay issued.")
+		"pin":
+			if life.region.points.has(arg):
+				s.pin = arg
+				_report("Pinned • "+life.title(arg))
+		"unpin":
+			s.pin = ""
+			_close()
+			_save()
+		"older": ui.message_index += 1
+		"newer": ui.message_index -= 1
+		"fly":
+			var old: int = s.region
+			var msg := life.travel(int(arg))
+			if old != s.region:
+				_rebuild()
+			_report(msg)
+		"chat": _report(life.talk(life.region.host))
+		"eat":
+			for index in InventorySystem.slots.size():
+				if InventorySystem.slots[index].item_id == arg:
+					InventorySystem.use_item(index)
+					_report("Used "+ItemDatabase.get_item(arg).display_name,false)
+					break
+		"act":
+			var finished: bool = s.finished
+			if arg=="buy" and life.closest()=="garage" and not world.can_enter(life.pos,1.25):
+				ui.say("Move onto the road by the garage first.")
+				return
+			var msg := life.interact(life.closest(),arg)
+			_report(msg,life.closest() not in ["bank","market","garage","home","cafe","park"])
+			if not finished and s.finished:
+				_push("ending")
 
-## ──────────────────────────────────────────────
-##  Pause (legacy — now handled by PauseMenu)
-## ──────────────────────────────────────────────
+func _recover() -> void:
+	if not in_game:
+		return
+	life.state.driving = false
+	life.pos = life.point("clinic")
+	_report(life.interact("clinic","aid")+" Shift progress kept.")
 
-func _toggle_pause() -> void:
-	if _pause_menu:
-		_pause_menu.open()
+func _process(delta: float) -> void:
+	if not world:
+		return
+	if ui.page=="title":
+		world.advance(delta,Vector2.ZERO,0)
+	if ui.page!="":
+		return
+	var state := life.state
+	var dt := minf(delta,0.1)
+	var dir := Input.get_vector("move_left","move_right","move_forward","move_backward")
+	dir += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	dir = (dir+ui.stick).limit_length()
+	if state.assist:
+		for k in ["hunger","thirst","energy"]:
+			if PlayerStats.stats[k]<35:
+				PlayerStats.set_stat(k,35)
+	var speed := WALK
+	if state.driving:
+		speed = DRIVE * (0.8 if life.weather()=="Rain" else 1.0)
+		if brake>0:
+			speed = 0
+	elif (running or Input.is_key_pressed(KEY_SHIFT)) and dir.length()>0.1 and PlayerStats.stats.stamina>1 and PlayerStats.stats.energy>10:
+		speed = WALK*1.65
+		PlayerStats.set_stat("stamina",PlayerStats.stats.stamina-dt*14)
+	elif PlayerStats.stats.stamina<=1:
+		running = false
+	var moved := world.move(dir,speed*dt)
+	if state.driving:
+		state.miles += moved
+		state.fuel = maxf(0,state.fuel-moved*0.065)
+		if state.fuel<=0:
+			state.driving = false
+			ui.say("Battery empty. Walk to Motor works to recharge.")
+	brake = maxf(0,brake-dt)
+	jump_time = maxf(0,jump_time-dt)
+	world.advance(dt,dir,1.5*sin(PI*jump_time/0.62))
+	autosave += delta
+	if autosave >= SAVE_INTERVAL:
+		_save()

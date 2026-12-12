@@ -84,7 +84,7 @@ static func relationship_summary(memories: Array, entity_id: String) -> Dictiona
 	for memory in about:
 		var emotion := MemoryEventType.get_base_emotional_weight(memory.get("type", 0))
 		sentiment += emotion * memory.get("strength", 1.0)
-		var type_name := memory.get("type_name", "UNKNOWN")
+		var type_name = memory.get("type_name", "UNKNOWN")
 		breakdown[type_name] = breakdown.get(type_name, 0) + 1
 		if memory.get("strength", 0.0) > strongest_mem.get("strength", 0.0):
 			strongest_mem = memory

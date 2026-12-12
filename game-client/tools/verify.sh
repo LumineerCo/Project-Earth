@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs independently of a developer's local saves. Linux CI uses GNU timeout.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+qa_dir=$(mktemp -d)
+trap 'rm -rf "$qa_dir"' EXIT
+export XDG_DATA_HOME="$qa_dir/data"
+export XDG_CONFIG_HOME="$qa_dir/config"
+export XDG_CACHE_HOME="$qa_dir/cache"
+engine="${GODOT:-godot}"
+run_engine() {
+    local phase="$1"
+    shift
+    local path="$qa_dir/$phase.log"
+    if ! timeout 120 "$engine" --headless "$@" >"$path" 2>&1; then
+        cat "$path"
+        exit 1
+    fi
+    if grep -E 'SCRIPT ERROR:|ERROR:|^FAIL |LOAD FAILED|instances were leaked' "$path"; then
+        cat "$path"
+        exit 1
+    fi
+    grep -E 'COMPLETE|^Passed:' "$path" || true
+}
+python3 tools/check_content.py
+run_engine import --import
+run_engine scan tests/Scan.tscn
+grep -Eq 'SCAN COMPLETE .* 0 failures' "$qa_dir/scan.log"
+run_engine story --fixed-fps 60 --quit-after 500 -- --journey-test
+grep -Eq 'JOURNEY COMPLETE .* 0 failed' "$qa_dir/story.log"
+echo "Project Earth validation passed."

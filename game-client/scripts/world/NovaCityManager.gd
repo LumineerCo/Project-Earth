@@ -34,7 +34,7 @@ func load_city() -> void:
 		return
 	var text := file.get_as_text()
 	file.close()
-	var parsed := JSON.parse_string(text)
+	var parsed = JSON.parse_string(text)
 	if not (parsed is Dictionary):
 		var reason := "Failed to parse %s" % CITY_PATH
 		DebugManager.log_error("NovaCityManager", reason)

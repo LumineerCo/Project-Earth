@@ -68,7 +68,7 @@ func _process(_delta: float) -> void:
 ## ──────────────────────────────────────────────
 
 func _cache_config() -> void:
-	var mgr := _get_scale_manager()
+	var mgr = _get_scale_manager()
 	if mgr == null:
 		DebugManager.log_warning("ChunkStreamer", "WorldScaleManager not found; using defaults")
 		return
@@ -79,7 +79,7 @@ func _cache_config() -> void:
 	_hysteresis_m = mgr.get_hysteresis_m()
 	_chunk_scene_path = mgr.get_chunk_scene_path()
 	_chunk_naming = mgr.get_chunk_naming_pattern()
-	var preservation := mgr.get_state_preservation()
+	var preservation = mgr.get_state_preservation()
 	_state_storage = preservation.get("storage", "res://cache/chunk_states/")
 	DebugManager.log_info("ChunkStreamer", "Config cached (chunk=%dm, load=%dm, unload=%dm)" % [int(_chunk_size), int(_load_radius), int(_unload_radius)])
 
@@ -188,7 +188,7 @@ func _check_chunk_load(chunk: Vector2i, scene_path: String) -> void:
 		var resource := ResourceLoader.load_threaded_get(scene_path)
 		_loading_chunks.erase(chunk)
 		if resource is PackedScene:
-			var instance := resource.instantiate()
+			var instance = resource.instantiate()
 			if instance is Node3D:
 				instance.global_position = _chunk_to_world_origin(chunk)
 				_chunk_container.add_child(instance)
@@ -248,7 +248,7 @@ func _restore_chunk_state(chunk: Vector2i, _instance: Node3D) -> void:
 		return
 	var text := file.get_as_text()
 	file.close()
-	var parsed := JSON.parse_string(text)
+	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		# State restoration hook — full implementation in Stage 4
 		DebugManager.log_info("ChunkStreamer", "Restored state for chunk %s" % str(chunk))

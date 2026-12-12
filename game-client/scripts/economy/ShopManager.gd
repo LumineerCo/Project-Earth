@@ -2,7 +2,6 @@
 ## Coordinates shop registration, economy ticks, and UI interaction.
 ## Stage 3.5 Step 5 (Local Economy Model) — shop-side coordinator.
 extends Node
-class_name ShopManager
 
 ## ──────────────────────────────────────────────
 ##  Constants
@@ -83,7 +82,7 @@ func _register_shop_items_in_market(shop: ShopData) -> void:
 		return
 	for item in shop.inventory:
 		var item_id: String = item["item_id"]
-		if EconomyManager.get_market_info(item_id) == null:
+		if EconomyManager.get_market_info(item_id).is_empty():
 			EconomyManager.register_item(item_id, item["base_price"], 0.1)
 
 ## ──────────────────────────────────────────────
@@ -120,48 +119,34 @@ func is_loaded() -> bool:
 ##  Player Transactions
 ## ──────────────────────────────────────────────
 
-## Player buys from shop. Returns true on success.
+## Whole credits. Preflight all balances before touching inventory or stock.
 func player_buy(shop_id: String, item_id: String, quantity: int = 1) -> bool:
 	var shop := get_shop(shop_id)
-	if shop == null:
-		_log_warn("Shop not found: %s" % shop_id)
+	var item := ItemDatabase.get_item(item_id)
+	if not shop or not item or not shop.has_item(item_id, quantity):
 		return false
-	if not shop.has_item(item_id, quantity):
-		_log_debug("Shop %s has insufficient stock of %s" % [shop_id, item_id])
+	var cost := ceili(shop.get_item_price(item_id)) * quantity
+	if cost <= 0 or MoneySystem.cash < cost or InventorySystem.room_for(item) < quantity:
 		return false
-	var cost := shop.purchase_item(item_id, quantity)
-	if cost <= 0.0:
-		return false
-	# Deduct from player
-	GameManager.add_player_money(-cost)
-	_log_info("Player bought %d× %s from %s for %.2f" % [quantity, item_id, shop.shop_name, cost])
-	# Record in EconomyManager
-	if has_node("/root/EconomyManager"):
-		EconomyManager.purchase(
-			GameManager.player_data.get("player_id", "player"),
-			shop_id, item_id, quantity
-		)
+	var wholesale := shop.purchase_item(item_id, quantity)
+	shop.money_reserve += cost - wholesale
+	MoneySystem.spend_cash(cost)
+	InventorySystem.add_item(item, quantity)
 	return true
 
-## Player sells to shop. Returns true on success.
 func player_sell(shop_id: String, item_id: String, quantity: int = 1) -> bool:
 	var shop := get_shop(shop_id)
-	if shop == null:
-		_log_warn("Shop not found: %s" % shop_id)
+	if not shop or quantity <= 0 or not InventorySystem.has_item(item_id, quantity):
 		return false
-	var payout := shop.sell_item(item_id, quantity)
-	if payout <= 0.0:
-		_log_debug("Shop %s cannot buy %s (insufficient reserve or no item)" % [shop_id, item_id])
+	var total := floori(shop.get_item_price(item_id) * 0.7) * quantity
+	if total < 1 or total > MoneySystem.MAX_CASH - MoneySystem.cash or total > shop.money_reserve:
 		return false
-	# Add to player
-	GameManager.add_player_money(payout)
-	_log_info("Player sold %d× %s to %s for %.2f" % [quantity, item_id, shop.shop_name, payout])
-	# Record in EconomyManager
-	if has_node("/root/EconomyManager"):
-		EconomyManager.sell(
-			GameManager.player_data.get("player_id", "player"),
-			shop_id, item_id, quantity
-		)
+	var wholesale := shop.sell_item(item_id, quantity)
+	if wholesale <= 0:
+		return false
+	shop.money_reserve += wholesale - total
+	InventorySystem.remove_item(item_id, quantity)
+	MoneySystem.add_cash(total)
 	return true
 
 ## ──────────────────────────────────────────────

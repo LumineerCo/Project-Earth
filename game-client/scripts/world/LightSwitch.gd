@@ -9,9 +9,8 @@ var _light: Light3D
 var _is_on: bool = true
 
 func _ready() -> void:
-	super._ready()
 	prompt_text = "Press E to toggle light"
-	if light_node_path != "":
+	if not light_node_path.is_empty():
 		_light = get_node(light_node_path) as Light3D
 
 func _on_interact(_player: Node) -> void:

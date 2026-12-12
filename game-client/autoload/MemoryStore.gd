@@ -2,7 +2,6 @@
 ## Persistent storage for NPC memories. Uses SQLite for local/offline mode.
 ## In online mode, syncs to PostgreSQL via WorldServerBridge.
 extends Node
-class_name MemoryStore
 
 ## ──────────────────────────────────────────────
 ##  Signals
@@ -55,7 +54,7 @@ func _exit_tree() -> void:
 func _initialize_db() -> void:
 	# Try to load the SQLite module (Godot SQLite addon or built-in)
 	# For now, use a JSON-based fallback if SQLite addon isn't available
-	var sqlite_class := ClassDB.instantiate("SQLiteDatabase") if ClassDB.class_exists("SQLiteDatabase") else null
+	var sqlite_class = ClassDB.instantiate("SQLiteDatabase") if ClassDB.class_exists("SQLiteDatabase") else null
 	if sqlite_class:
 		_db = sqlite_class
 		_db.open_db(DB_PATH)
@@ -65,7 +64,7 @@ func _initialize_db() -> void:
 	else:
 		# Fallback: use JSON files per NPC
 		_is_initialized = true
-		DebugManager.log_warn("MemoryStore", "SQLite addon not found — using JSON fallback storage")
+		DebugManager.log_info("MemoryStore", "Using local JSON storage")
 
 func _create_schema() -> void:
 	if not _db:
@@ -219,7 +218,7 @@ func _get_memories_sqlite(npc_id: String) -> Array:
 	if not _db:
 		return []
 	# Use parameterized query to prevent SQL injection
-	var result := _db.query_with_args("SELECT * FROM npc_memories WHERE npc_id = ?", [npc_id])
+	var result = _db.query_with_args("SELECT * FROM npc_memories WHERE npc_id = ?", [npc_id])
 	if not result or not result is Array:
 		return []
 	var memories: Array = []
@@ -319,7 +318,7 @@ func serialize() -> Dictionary:
 func _serialize_memories_safe(memories: Array) -> Array:
 	var safe: Array = []
 	for mem in memories:
-		var copy := mem.duplicate()
+		var copy = mem.duplicate()
 		var loc = copy.get("location", Vector3.ZERO)
 		if loc is Vector3:
 			copy["location"] = [loc.x, loc.y, loc.z]
@@ -335,7 +334,7 @@ func deserialize(data: Dictionary) -> void:
 		if not memories is Array:
 			continue
 		for mem in memories:
-			var copy := mem.duplicate() if mem is Dictionary else {}
+			var copy = mem.duplicate() if mem is Dictionary else {}
 			# Restore Vector3 from Array if needed
 			var loc = copy.get("location", Vector3.ZERO)
 			if loc is Array and loc.size() >= 3:

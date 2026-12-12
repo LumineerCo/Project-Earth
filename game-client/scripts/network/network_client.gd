@@ -59,7 +59,7 @@ func _connect() -> void:
 	else:
 		DebugManager.log_info("NetworkClient", "Connecting to %s" % _url)
 
-func disconnect() -> void:
+func disconnect_client() -> void:
 	_reconnect_enabled = false
 	_websocket.close()
 	_is_connected = false

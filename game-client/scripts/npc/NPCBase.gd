@@ -2,6 +2,7 @@
 ## A pedestrian NPC with a finite state machine for wandering behavior.
 ## Stage 3.4 Step 4 (Wandering AI State Machine)
 extends CharacterBody3D
+class_name NPCBase
 
 ## ──────────────────────────────────────────────
 ##  Configuration

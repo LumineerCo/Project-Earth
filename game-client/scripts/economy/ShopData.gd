@@ -77,7 +77,7 @@ func get_item_stock(item_id: String) -> int:
 	return 0
 
 func has_item(item_id: String, quantity: int = 1) -> bool:
-	return get_item_stock(item_id) >= quantity
+	return quantity > 0 and get_item_stock(item_id) >= quantity
 
 ## ──────────────────────────────────────────────
 ##  Transactions
@@ -86,9 +86,9 @@ func has_item(item_id: String, quantity: int = 1) -> bool:
 ## Purchase item from shop (player buys). Returns total cost, or 0 if failed.
 func purchase_item(item_id: String, quantity: int = 1) -> float:
 	for item in inventory:
-		if item["item_id"] == item_id and item["stock"] >= quantity:
+		if quantity > 0 and item["item_id"] == item_id and item["stock"] >= quantity:
 			item["stock"] -= quantity
-			var cost := item["price"] * price_modifier * quantity
+			var cost = item["price"] * price_modifier * quantity
 			money_reserve += cost
 			return cost
 	return 0.0
@@ -98,8 +98,8 @@ func sell_item(item_id: String, quantity: int = 1) -> float:
 	# Shops buy at 70% of market price
 	for item in inventory:
 		if item["item_id"] == item_id:
-			var payout := item["price"] * 0.7 * quantity
-			if money_reserve < payout:
+			var payout = item["price"] * 0.7 * quantity
+			if quantity <= 0 or money_reserve < payout or item.stock + quantity > item.max_stock:
 				return 0.0
 			item["stock"] = min(item["max_stock"], item["stock"] + quantity)
 			money_reserve -= payout
@@ -113,7 +113,7 @@ func sell_item(item_id: String, quantity: int = 1) -> float:
 func process_economy_tick() -> void:
 	for item in inventory:
 		# Simulate NPC demand reducing stock
-		var demand := randf_range(0.5, 2.0) * item.get("base_demand", 1.0)
+		var demand = randf_range(0.5, 2.0) * item.get("base_demand", 1.0)
 		item["stock"] = max(0, int(item["stock"]) - int(demand))
 		# Adjust price based on scarcity
 		var base_price: float = item["base_price"]

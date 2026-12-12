@@ -141,7 +141,7 @@ func _on_save() -> void:
 	save_pressed.emit()
 	SaveManager.save_game(0)
 	if get_node_or_null("/root/Game/HUD"):
-		(/root/Game/HUD as CanvasLayer).show_save_indicator()
+		get_node("/root/Game/HUD").show_save_indicator()
 
 func _on_settings() -> void:
 	settings_pressed.emit()
@@ -149,7 +149,7 @@ func _on_settings() -> void:
 
 func _on_main_menu() -> void:
 	main_menu_pressed.emit()
-	GameManager.set_state(GameManager.GameState.MENU)
+	GameManager.set_state(GameManager.GameState.MAIN_MENU)
 	get_tree().change_scene_to_file("res://scenes/menus/MainMenu.tscn")
 
 func _on_quit() -> void:

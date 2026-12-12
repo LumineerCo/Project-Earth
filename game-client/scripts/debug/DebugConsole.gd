@@ -11,7 +11,6 @@
 ##   DebugConsole.register("teleport", _cmd_teleport, "Teleport player", "<x> <z>")
 ##   DebugConsole.execute("teleport 10 20")
 extends CanvasLayer
-class_name DebugConsole
 
 ## ──────────────────────────────────────────────
 ##  Signals
@@ -44,7 +43,7 @@ var _is_open: bool = false
 
 var _root: PanelContainer = null
 var _output: RichTextLabel = null
-var _input: LineEdit = null
+var _entry: LineEdit = null
 var _hint: Label = null
 
 ## ──────────────────────────────────────────────
@@ -52,6 +51,9 @@ var _hint: Label = null
 ## ──────────────────────────────────────────────
 
 func _ready() -> void:
+	if not OS.is_debug_build():
+		process_mode = PROCESS_MODE_DISABLED
+		return
 	layer = 100  # Above HUD/pause menu
 	_build_ui()
 	_register_default_commands()
@@ -101,13 +103,13 @@ func _build_ui() -> void:
 	vbox.add_child(_hint)
 
 	# Input line
-	_input = LineEdit.new()
-	_input.name = "Input"
-	_input.placeholder_text = "Type a command (try `help`)…"
-	_input.add_theme_font_override("font", _get_mono_font())
-	_input.text_submitted.connect(_on_input_submitted)
-	_input.text_changed.connect(_on_input_changed)
-	vbox.add_child(_input)
+	_entry = LineEdit.new()
+	_entry.name = "Input"
+	_entry.placeholder_text = "Type a command (try `help`)…"
+	_entry.add_theme_font_override("font", _get_mono_font())
+	_entry.text_submitted.connect(_on_input_submitted)
+	_entry.text_changed.connect(_on_input_changed)
+	vbox.add_child(_entry)
 
 func _make_panel_style() -> StyleBox:
 	var style := StyleBoxFlat.new()
@@ -126,7 +128,7 @@ func _get_mono_font() -> Font:
 		var mono := load("res://addons/default_mono.tres") as Font
 		if mono:
 			return mono
-	return get_theme_default_font()
+	return ThemeDB.fallback_font
 
 ## ──────────────────────────────────────────────
 ##  Open / Close
@@ -135,7 +137,7 @@ func _get_mono_font() -> Font:
 func _open() -> void:
 	_is_open = true
 	_root.visible = true
-	_input.grab_focus()
+	_entry.grab_focus()
 	console_toggled.emit(true)
 	DebugManager.log_debug("DebugConsole", "Console opened")
 
@@ -247,7 +249,7 @@ func clear_output() -> void:
 
 func _on_input_submitted(text: String) -> void:
 	execute(text)
-	_input.clear()
+	_entry.clear()
 	_hint.text = ""
 
 func _on_input_changed(text: String) -> void:
@@ -281,8 +283,8 @@ func _navigate_history(direction: int) -> void:
 		return
 	_history_index = clamp(_history_index + direction, 0, _history.size() - 1)
 	if _history_index >= 0 and _history_index < _history.size():
-		_input.text = _history[_history_index]
-		_input.caret_column = _input.text.length()
+		_entry.text = _history[_history_index]
+		_entry.caret_column = _entry.text.length()
 
 ## ──────────────────────────────────────────────
 ##  Default Commands
@@ -368,4 +370,4 @@ func _cmd_inspector(_args: Array[String]) -> String:
 		return "WorldInspector not loaded"
 	var wi = get_node("/root/WorldInspector")
 	wi.toggle()
-	return "World inspector: %s" % ("ON" if wi.is_visible() else "OFF")
+	return "World inspector: %s" % ("ON" if wi.is_overlay_visible() else "OFF")

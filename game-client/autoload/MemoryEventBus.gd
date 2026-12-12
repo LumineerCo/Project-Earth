@@ -2,7 +2,6 @@
 ## Global event bus for NPC memory events. Any system can emit an interaction
 ## and all interested NPCs / systems receive it. Decouples event producers from consumers.
 extends Node
-class_name MemoryEventBus
 
 ## ──────────────────────────────────────────────
 ##  Signals
@@ -43,7 +42,7 @@ func record_interaction(
 	var memory_event := {
 		"event_id": _generate_event_id(),
 		"type": event_type,
-		"type_name": MemoryEventType.get_name(event_type),
+		"type_name": MemoryEventType.event_name(event_type),
 		"actor_id": actor_id,
 		"target_id": target_id,
 		"location": location,

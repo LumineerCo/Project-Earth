@@ -6,7 +6,6 @@
 ## district/chunk, coordinates, elevation, time of day, weather, and nearby
 ## entity counts. Invaluable for testing streamed worlds.
 extends CanvasLayer
-class_name WorldInspector
 
 ## ──────────────────────────────────────────────
 ##  Configuration
@@ -59,9 +58,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## ──────────────────────────────────────────────
 
 func toggle() -> void:
-	set_visible(not _visible)
+	set_overlay_visible(not _visible)
 
-func set_visible(v: bool) -> void:
+func set_overlay_visible(v: bool) -> void:
 	_visible = v
 	_root.visible = v
 	if v:
@@ -69,7 +68,7 @@ func set_visible(v: bool) -> void:
 	console_toggled.emit(v)
 	DebugManager.log_debug("WorldInspector", "Visible=%s" % v)
 
-func is_visible() -> bool:
+func is_overlay_visible() -> bool:
 	return _visible
 
 func set_player(player: Node) -> void:

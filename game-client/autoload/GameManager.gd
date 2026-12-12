@@ -2,7 +2,6 @@
 ## Central game orchestrator — manages game lifecycle, state, and all subsystems.
 ## Autoload singleton registered as "GameManager".
 extends Node
-class_name GameManager
 
 ## ──────────────────────────────────────────────
 ##  Enums & Signals
@@ -29,7 +28,7 @@ signal game_saved()
 var current_state: GameState = GameState.BOOTING
 var player_data: Dictionary = {}
 var world_seed: int = 0
-var game_version: String = "0.0.1-alpha"
+var game_version: String = "0.1.0-alpha"
 var is_online: bool = false
 
 ## ──────────────────────────────────────────────
@@ -41,8 +40,6 @@ func _ready() -> void:
 	_connect_signals()
 	set_state(GameState.BOOTING)
 	DebugManager.log_info("GameManager", "Project Earth v%s initialized" % game_version)
-	if WorldDesignManager:
-		WorldDesignManager.load_design()
 
 func _process(_delta: float) -> void:
 	# Pause logic is handled in set_state() on transitions — nothing to do per-frame.
@@ -74,7 +71,7 @@ func start_new_game(player_name: String = "Player") -> void:
 	player_data = {
 		"player_id": _generate_uuid(),
 		"name": player_name,
-		"position": Vector3.ZERO,
+		"position": [0, 0, 0],
 		"owned_properties": [],
 		"owned_vehicles": [],
 		"money": 0.0,
@@ -88,6 +85,9 @@ func start_new_game(player_name: String = "Player") -> void:
 		InventorySystem.reset_inventory()
 	if ItemDatabase:
 		ItemDatabase.load_items()
+	ShopManager.load_shop_data()
+	PhoneSystem.notifications.clear()
+	WorldTime.deserialize({"game_time_seconds": 28800, "time_scale": 120})
 	WorldServerBridge.start_offline()
 	set_state(GameState.PLAYING)
 	game_loaded.emit()

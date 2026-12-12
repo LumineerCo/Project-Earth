@@ -168,13 +168,13 @@ func _state_yielding(delta: float) -> void:
 ## ──────────────────────────────────────────────
 
 func _handle_end_of_road() -> void:
-	if TrafficSystem == null:
+	if trafficsystem == null:
 		_despawn_self()
 		return
 	# Find next connected road
 	var next_road: Node = null
-	if TrafficSystem.has_method("get_next_road"):
-		next_road = TrafficSystem.get_next_road(current_road, current_lane)
+	if trafficsystem.has_method("get_next_road"):
+		next_road = trafficsystem.get_next_road(current_road, current_lane)
 	if next_road == null:
 		# Dead end — despawn
 		_despawn_self()
@@ -208,8 +208,8 @@ func _transition_to_road(new_road: Node) -> void:
 	state = VehicleState.DRIVING
 
 func _despawn_self() -> void:
-	if TrafficManager and TrafficManager.has_method("_despawn_vehicle"):
-		TrafficManager._despawn_vehicle(self)
+	if trafficmanager and trafficmanager.has_method("_despawn_vehicle"):
+		trafficmanager._despawn_vehicle(self)
 	else:
 		queue_free()
 
@@ -235,8 +235,8 @@ func _check_obstacle_ahead() -> void:
 			state = VehicleState.APPROACHING_INTERSECTION
 	else:
 		# Resume normal speed based on vehicle type
-		if TrafficManager and TrafficManager.VEHICLE_MAX_SPEED.has(vehicle_type):
-			target_speed = TrafficManager.VEHICLE_MAX_SPEED[vehicle_type]
+		if trafficmanager and trafficmanager.VEHICLE_MAX_SPEED.has(vehicle_type):
+			target_speed = trafficmanager.VEHICLE_MAX_SPEED[vehicle_type]
 
 ## ──────────────────────────────────────────────
 ##  Horn Response
@@ -254,3 +254,11 @@ func on_player_honk() -> void:
 func _exit_tree() -> void:
 	if current_lane and is_instance_valid(current_lane):
 		current_lane.queue_free()
+
+var trafficsystem: Node:
+	get:
+		return get_node_or_null("/root/TrafficSystem")
+
+var trafficmanager: Node:
+	get:
+		return get_node_or_null("/root/TrafficManager")

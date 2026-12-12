@@ -47,11 +47,11 @@ func _register_intersections(road: Node) -> void:
 	var curve: Curve3D = road.get_curve()
 	if curve == null or curve.get_point_count() < 2:
 		return
-	var start_pos := road.to_global(curve.get_point_position(0))
-	var end_pos := road.to_global(curve.get_point_position(curve.get_point_count() - 1))
-	var start_id := _road_network.find_or_add_intersection(start_pos)
-	var end_id := _road_network.find_or_add_intersection(end_pos)
-	_road_network.connect(start_id, end_id)
+	var start_pos = road.to_global(curve.get_point_position(0))
+	var end_pos = road.to_global(curve.get_point_position(curve.get_point_count() - 1))
+	var start_id = _road_network.find_or_add_intersection(start_pos)
+	var end_id = _road_network.find_or_add_intersection(end_pos)
+	_road_network.link_intersections(start_id, end_id)
 	_road_network.add_road(road.name, start_id, end_id)
 
 func get_road(road_id: String) -> Node:
@@ -140,7 +140,7 @@ func build_network_from_city_data(city_manager: Node) -> void:
 
 func _create_road_from_data(road_data: Dictionary) -> void:
 	var road_script := load("res://scripts/world/RoadSegment.gd")
-	var road := road_script.new()
+	var road = road_script.new()
 	road.road_type = _parse_road_type(road_data.get("type", "collector"))
 	var points_arr: Array = road_data.get("points", [])
 	var points: Array[Vector3] = []
@@ -191,7 +191,7 @@ func get_random_road_near(pos: Vector3, radius: float) -> Node:
 func get_next_road(current_road: Node, _lane: Node = null) -> Node:
 	if current_road == null or _road_network == null:
 		return null
-	var road_id: String = current_road.get_name()
+	var current_id: String = current_road.get_name()
 	# Find intersections connected to this road's end point
 	var curve: Curve3D = current_road.get_curve()
 	if curve == null or curve.get_point_count() < 2:
@@ -206,7 +206,7 @@ func get_next_road(current_road: Node, _lane: Node = null) -> Node:
 		if _road_network.has_method("get_connected_roads"):
 			var connected: Array = _road_network.get_connected_roads(intersection_id)
 			for rid in connected:
-				if rid != road_id and _registered_roads.has(rid):
+				if rid != current_id and _registered_roads.has(rid):
 					return _registered_roads[rid]
 	# Fallback: pick any other road near the end point
 	for road_id in _registered_roads.keys():

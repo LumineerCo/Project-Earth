@@ -24,7 +24,7 @@ const SHOP_INTERACTABLE_SCRIPT := "res://scripts/world/ShopInteractable.gd"
 ##  State
 ## ──────────────────────────────────────────────
 
-## shop_id → ShopData
+## shop_id → DistrictShopData
 var _shops: Dictionary = {}
 var _is_loaded: bool = false
 var _interactables: Dictionary = {}  # shop_id → ShopInteractable node
@@ -42,7 +42,7 @@ func _on_hour_tick(game_hour: int) -> void:
 	# Drive per-shop economy ticks and open/close transitions
 	var hour_float: float = WorldTime.get_hour_float() if WorldTime else float(game_hour)
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
+		var shop: DistrictShopData = _shops[shop_id]
 		var was_open: bool = shop.is_open(hour_float - 1.0) if hour_float >= 1.0 else shop.is_open(23.0)
 		var now_open: bool = shop.is_open(hour_float)
 		if now_open and not was_open:
@@ -86,7 +86,7 @@ func load_shop_data() -> int:
 	var data: Dictionary = json.data
 	var shops_arr: Array = data.get("shops", [])
 	for shop_dict in shops_arr:
-		var shop := ShopData.from_dict(shop_dict)
+		var shop := DistrictShopData.from_dict(shop_dict)
 		if shop.shop_id.is_empty():
 			_log_warn("Skipping shop with empty shop_id")
 			continue
@@ -99,7 +99,7 @@ func load_shop_data() -> int:
 	return _shops.size()
 
 ## Register all of a shop's items with the global EconomyManager (if not already).
-func _register_shop_items_with_economy(shop: ShopData) -> void:
+func _register_shop_items_with_economy(shop: DistrictShopData) -> void:
 	if not EconomyManager:
 		return
 	for item_id in shop.get_item_ids():
@@ -124,8 +124,8 @@ func spawn_interactables(parent: Node) -> int:
 	var script := load(SHOP_INTERACTABLE_SCRIPT)
 	var count := 0
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
-		var interactable := script.new()
+		var shop: DistrictShopData = _shops[shop_id]
+		var interactable = script.new()
 		interactable.name = "ShopInteractable_%s" % shop_id
 		interactable.setup(shop)
 		parent.add_child(interactable)
@@ -147,41 +147,41 @@ func despawn_interactables() -> void:
 ##  Queries
 ## ──────────────────────────────────────────────
 
-func get_shop(shop_id: String) -> ShopData:
+func get_shop(shop_id: String) -> DistrictShopData:
 	return _shops.get(shop_id, null)
 
 func get_shop_count() -> int:
 	return _shops.size()
 
-func get_all_shops() -> Array[ShopData]:
-	var arr: Array[ShopData] = []
+func get_all_shops() -> Array[DistrictShopData]:
+	var arr: Array[DistrictShopData] = []
 	for shop_id in _shops:
 		arr.append(_shops[shop_id])
 	return arr
 
-func get_shops_in_district(district_id: String) -> Array[ShopData]:
-	var arr: Array[ShopData] = []
+func get_shops_in_district(district_id: String) -> Array[DistrictShopData]:
+	var arr: Array[DistrictShopData] = []
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
+		var shop: DistrictShopData = _shops[shop_id]
 		if shop.district_id == district_id:
 			arr.append(shop)
 	return arr
 
-func get_shops_by_type(shop_type: String) -> Array[ShopData]:
-	var arr: Array[ShopData] = []
+func get_shops_by_type(shop_type: String) -> Array[DistrictShopData]:
+	var arr: Array[DistrictShopData] = []
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
+		var shop: DistrictShopData = _shops[shop_id]
 		if shop.shop_type == shop_type:
 			arr.append(shop)
 	return arr
 
 ## Find the nearest open shop to a world position. Returns null if none open.
-func get_nearest_open_shop(pos: Vector3) -> ShopData:
-	var best: ShopData = null
+func get_nearest_open_shop(pos: Vector3) -> DistrictShopData:
+	var best: DistrictShopData = null
 	var best_dist: float = INF
 	var hour: float = WorldTime.get_hour_float() if WorldTime else 12.0
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
+		var shop: DistrictShopData = _shops[shop_id]
 		if not shop.is_open(hour):
 			continue
 		var dist: float = shop.position.distance_to(pos)
@@ -191,11 +191,11 @@ func get_nearest_open_shop(pos: Vector3) -> ShopData:
 	return best
 
 ## Find the nearest shop of a given type to a world position.
-func get_nearest_shop_of_type(shop_type: String, pos: Vector3) -> ShopData:
-	var best: ShopData = null
+func get_nearest_shop_of_type(shop_type: String, pos: Vector3) -> DistrictShopData:
+	var best: DistrictShopData = null
 	var best_dist: float = INF
 	for shop_id in _shops:
-		var shop: ShopData = _shops[shop_id]
+		var shop: DistrictShopData = _shops[shop_id]
 		if shop.shop_type != shop_type:
 			continue
 		var dist: float = shop.position.distance_to(pos)
@@ -216,7 +216,7 @@ func is_loaded() -> bool:
 
 ## Player buys an item from a shop. Returns true on success.
 func player_buy(shop_id: String, item_id: String, quantity: int = 1) -> bool:
-	var shop: ShopData = get_shop(shop_id)
+	var shop: DistrictShopData = get_shop(shop_id)
 	if shop == null:
 		_log_warn("player_buy: unknown shop %s" % shop_id)
 		return false
@@ -240,7 +240,7 @@ func player_buy(shop_id: String, item_id: String, quantity: int = 1) -> bool:
 
 ## Player sells an item to a shop. Returns true on success.
 func player_sell(shop_id: String, item_id: String, quantity: int = 1) -> bool:
-	var shop: ShopData = get_shop(shop_id)
+	var shop: DistrictShopData = get_shop(shop_id)
 	if shop == null:
 		_log_warn("player_sell: unknown shop %s" % shop_id)
 		return false
@@ -276,7 +276,7 @@ func serialize() -> Dictionary:
 func deserialize(data: Dictionary) -> void:
 	_shops.clear()
 	for shop_dict in data.get("shops", []):
-		var shop := ShopData.from_dict(shop_dict)
+		var shop := DistrictShopData.from_dict(shop_dict)
 		if not shop.shop_id.is_empty():
 			_shops[shop.shop_id] = shop
 	_is_loaded = _shops.size() > 0

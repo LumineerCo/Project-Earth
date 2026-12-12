@@ -41,7 +41,7 @@ func contains_point(point: Vector3) -> bool:
 	var cs := get_node_or_null("CollisionShape3D")
 	if cs == null or cs.shape == null:
 		return false
-	var shape := cs.shape
+	var shape = cs.shape
 	if shape is BoxShape3D:
 		var local_point := to_local(point)
 		var half := (shape as BoxShape3D).size * 0.5

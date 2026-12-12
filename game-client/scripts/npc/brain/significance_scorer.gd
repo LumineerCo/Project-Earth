@@ -16,7 +16,7 @@ static func emotional_modifier(event_type: int, details: Dictionary) -> float:
 	var base_emotion := absf(MemoryEventType.get_base_emotional_weight(event_type))
 	# If details contain explicit emotional context, blend
 	if details.has("emotional_intensity"):
-		var explicit := clamp(float(details["emotional_intensity"]), 0.0, 1.0)
+		var explicit = clamp(float(details["emotional_intensity"]), 0.0, 1.0)
 		return (base_emotion + explicit) * 0.5 * 0.3
 	return base_emotion * 0.3
 

@@ -2,7 +2,6 @@
 ## Tracks cash, bank balance, and transaction history.
 ## Stage 4.2 — Money & Banking
 extends Node
-class_name MoneySystem
 
 signal cash_changed(amount: int)
 signal bank_changed(amount: int)
@@ -27,7 +26,7 @@ func reset_to_default() -> void:
 	bank_changed.emit(bank_balance)
 
 func add_cash(amount: int) -> bool:
-	if amount <= 0:
+	if amount <= 0 or amount > MAX_CASH - cash:
 		return false
 	cash = min(cash + amount, MAX_CASH)
 	cash_changed.emit(cash)
@@ -43,7 +42,7 @@ func spend_cash(amount: int) -> bool:
 	return true
 
 func deposit(amount: int) -> bool:
-	if amount <= 0 or amount > cash:
+	if amount <= 0 or amount > cash or amount > MAX_BANK - bank_balance:
 		return false
 	cash -= amount
 	bank_balance = min(bank_balance + amount, MAX_BANK)
@@ -53,7 +52,7 @@ func deposit(amount: int) -> bool:
 	return true
 
 func withdraw(amount: int) -> bool:
-	if amount <= 0 or amount > bank_balance:
+	if amount <= 0 or amount > bank_balance or amount > MAX_CASH - cash:
 		return false
 	bank_balance -= amount
 	cash = min(cash + amount, MAX_CASH)
@@ -87,6 +86,8 @@ func _log_transaction(type: String, amount: int, description: String) -> void:
 		"cash": cash,
 	}
 	transaction_history.append(entry)
+	if transaction_history.size() > 64:
+		transaction_history.pop_front()
 	transaction_logged.emit(entry)
 
 func serialize() -> Dictionary:

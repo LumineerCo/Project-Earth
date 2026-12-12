@@ -1,7 +1,6 @@
 ## DebugManager.gd
 ## Centralized debug logging and diagnostics. Toggleable at runtime.
 extends Node
-class_name DebugManager
 
 ## ──────────────────────────────────────────────
 ##  Enums & Signals
@@ -26,7 +25,7 @@ signal log_emitted(level: LogLevel, category: String, message: String)
 ## Configure via code or a config file instead.
 var enabled: bool = true
 var min_log_level: LogLevel = LogLevel.DEBUG
-var log_to_file: bool = true
+var log_to_file: bool = false
 var log_to_console: bool = true
 var max_log_entries: int = 1000
 
@@ -79,7 +78,7 @@ func log_fatal(category: String, message: String) -> void:
 ## ──────────────────────────────────────────────
 
 func get_recent_logs(count: int = 50) -> Array[Dictionary]:
-	var start := max(0, _log_entries.size() - count)
+	var start := maxi(0, _log_entries.size() - count)
 	return _log_entries.slice(start)
 
 func clear_logs() -> void:

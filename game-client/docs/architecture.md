@@ -1,3 +1,5 @@
+> **Alpha update** — See [the live architecture and release record](../../PRODUCTION.md) for the playable runtime. This earlier design includes planned modules.
+
 # Technical Architecture
 
 > Project Earth — Technical Architecture Reference

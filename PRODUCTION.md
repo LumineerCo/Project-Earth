@@ -2,7 +2,7 @@
 
 **LumineerCo | Production record 01 | 12 December 2026 | Offline alpha 0.1.0**
 
-**Release decision** — Suitable for an opt-in offline playtest. Hold the public store release. The Linux build has run through native input and saving. Android, Windows and browser device acceptance remain open.
+**Release decision** — Suitable for an opt-in offline playtest. Hold the public store release. The Linux build passed native input and saving. The web build resumed a saved job in WebKitGTK. Physical Android, Windows and broader browser acceptance remain open.
 
 [Start playing](PLAYER-GUIDE.md) · [Build fingerprints](docs/SHA256SUMS) · [Test instructions](game-client/tests/README.md) · [Original stage index](Plan%20Docs/Stages.md)
 
@@ -56,6 +56,8 @@ The starting point was public commit [977d1b0](https://github.com/LumineerCo/Pro
 | 15 • Packaging | Verified the Godot export template archive against its SHA-512 sum. Enabled ETC2/ASTC, set an original app icon and created four export presets. Generated the test APK and desktop and web bundles outside the source tree. |
 | 16 • Acceptance | Launched the native Linux export, drove real keyboard input, checked the saved job and inventory, validated Android signing and manifest, inspected the Windows payload and served the web files locally. Rechecked ZIP integrity and recorded SHA-256 fingerprints. |
 | 17 • Handoff | Added a quick-start guide, screenshots, validation script, this decision record and release gates. Kept release artifacts outside Git and left main untouched for review. |
+| 18 • Independent build check | Matched the branch tree to the local source. [GitHub Actions run 49011202709](https://github.com/LumineerCo/Project-Earth/actions/runs/49011202709) passed all seven steps on abca655, including a fresh editor import and the campaign verifier. |
+| 19 • Browser playtest | The initial browser download returned HTTP 403. Used an installed WebKitGTK MiniBrowser with a fresh profile and local HTTP server. Started a journey, opened Dispatch, accepted Courier, moved west, paused, saved and reloaded the page. Continue restored the active destination and position. |
 
 ## 4. Runtime map
 
@@ -123,7 +125,7 @@ The birds share a stylized model. The journal selects species by region and elap
 | Linux x64 | Exported game booted both headlessly and with a display. Keyboard selected courier, moved the character and saved. | Saved active job was parcel, x moved from −10 to about −12.9, wallet $500 and two apples present. No hardware GPU test. |
 | Android ARM64 | Export and archive checks passed. APK v2 and v3 signatures verified. Package `co.lumineer.projectearth.alpha`, SDK minimum 24, target 36, OpenGL ES 3.0. | Debug signing only. No handset install or gameplay test. AAPT2 reports an unused themed-icon resource reference. The regular launcher and adaptive icons are present. Check launchers and clear the warning before store delivery. |
 | Windows x64 | Valid PE32+ executable with embedded Godot pack and intact ZIP. | No Windows runtime, signature or SmartScreen acceptance test. |
-| Web | Declared sizes matched. WebAssembly validated. All nine runtime files returned HTTP 200 with matching lengths, including application/wasm. | Browser installation endpoint returned 403. WebGL play, touch, audio activation and persistence after reload remain unverified. |
+| Web | Declared sizes matched. WebAssembly validated. All nine runtime files returned HTTP 200 with matching lengths, including application/wasm. | WebKitGTK on Linux rendered the world, accepted keyboard and mouse input and resumed the Old Town Market job at 37 m after a page reload. Touch, audible playback, a full browser restart and other browsers remain unverified. |
 | Delivery | Four packages passed archive integrity checks. | Check [the four SHA-256 values](docs/SHA256SUMS) before distributing copies. |
 
 The two campaign counts overlap. Do not add them as independent tests or quote them as player sessions. No external player interviews, device benchmarks or independent reviews have been performed.

@@ -162,6 +162,12 @@ func run(controller: Node) -> void:
 		return
 	press("new")
 	await frame()
+	await capture("creator")
+	press("gender/female")
+	await frame()
+	await capture("female")
+	press("begin")
+	await frame()
 	await capture("play")
 	await check_camera()
 	if "--gallery" in OS.get_cmdline_user_args():
@@ -320,6 +326,10 @@ func run(controller: Node) -> void:
 	PlayerStats.set_stat("health",0)
 	game._recover()
 	expect(life.closest()=="clinic" and PlayerStats.stats.health>=100,"Clinic recovery")
+	await test_customization()
+	await test_stories()
+	test_integrity()
+	test_residents()
 	var checkpoint := MoneySystem.cash
 	expect(SaveManager.save_game(0),"Backup baseline")
 	MoneySystem.add_cash(100)
@@ -344,3 +354,214 @@ func run(controller: Node) -> void:
 	OS.delay_msec(300) # Allow the audio thread to release the final effect.
 	print("JOURNEY COMPLETE • %d passed • %d failed" % [passed,failed])
 	get_tree().quit(1 if failed else 0)
+
+func test_integrity() -> void:
+	var snapshot := SaveManager._snapshot().duplicate(true)
+	for mutate in [
+		func(d: Dictionary): d.player_data.life.shifts = -1,
+		func(d: Dictionary): d.player_data.life.harvests = -1,
+		func(d: Dictionary): d.player_data.life.birds.append("Unknown bird"),
+		func(d: Dictionary): d.player_data.life.birds.append(d.player_data.life.birds[0]),
+		func(d: Dictionary): d.player_data.life.plus.hair = -1,
+		func(d: Dictionary): d.player_data.life.plus.changes = 3,
+		func(d: Dictionary): d.player_data.life.plus.pet = "raven",
+		func(d: Dictionary): d.player_data.life.plus.owned = ["fox","fox"],
+		func(d: Dictionary): d.player_data.life.plus.premium = "aurora",
+		func(d: Dictionary): d.player_data.life.plus.receipts = {"aurora":"claimed"},
+		func(d: Dictionary): d.player_stats.level = 0,
+		func(d: Dictionary): d.player_stats.skills.driving = 0,
+		func(d: Dictionary): d.player_stats.current_xp = -10,
+		func(d: Dictionary): d.player_stats.stats.health = 100000,
+		func(d: Dictionary): d.inventory_system.max_weight = 400,
+		func(d: Dictionary): d.shops.shops[IslandLife.MARKET].position[0] = "Here",
+		func(d: Dictionary): d.shops.shops[IslandLife.MARKET].inventory[0].max_stock = 0,
+		func(d: Dictionary): d.shops.shops[IslandLife.MARKET].inventory[1].item_id = "bread"
+	]:
+		var bad := snapshot.duplicate(true)
+		mutate.call(bad)
+		expect(not SaveManager._valid(bad),"Reject damaged save field")
+	var old := snapshot.duplicate(true)
+	old.save_version = 2
+	old.game_version = "0.2.0-alpha"
+	old.player_data.life.erase("plus")
+	var body := JSON.stringify(old,"",true,true)
+	var file := FileAccess.open(SaveManager._slot_path(2)+".tmp",FileAccess.WRITE)
+	file.store_string(JSON.stringify({"body":body,"digest":body.sha256_text()}))
+	file.close()
+	var migrated := SaveManager._best(2)
+	expect(not migrated.is_empty() and migrated.save_version==3 and migrated.player_data.life.plus.changes==0 and migrated.player_data.life.finished,"Recovered v2 staged file, added profile defaults")
+	SaveManager.delete_save(2)
+	expect(not InventorySystem.has_item("",0) and not InventorySystem.has_item("bread",-1),"No phantom stock")
+	var bank := MoneySystem.bank_balance
+	var count := MoneySystem.transaction_history.size()
+	MoneySystem.bank_balance = MoneySystem.MAX_BANK-1
+	expect(not MoneySystem.receive_bank_payment(2,"test") and MoneySystem.bank_balance==MoneySystem.MAX_BANK-1 and MoneySystem.transaction_history.size()==count,"Rejected overflow without a misleading receipt")
+	MoneySystem.bank_balance = bank
+	var shop := ShopData.from_dict({"inventory":[{"item_id":"bread","price":5,"stock":3,"max_stock":5}],"price_modifier":1.5,"money_reserve":5})
+	expect(shop.sell_item("bread")==5 and shop.money_reserve==0,"Exact quoted resale on final available credits")
+	PlayerStats.set_stat("stamina",45)
+	game.running = true
+	game.ui.stick = Vector2.RIGHT
+	game._process(0.1)
+	var used := PlayerStats.get_stat("stamina")
+	PlayerStats._regen_stats(0.1)
+	expect(PlayerStats.sprinting and used<45 and PlayerStats.get_stat("stamina")==used,"Stick sprint suppresses regeneration")
+	game.running = false
+	game.ui.stick = Vector2.ZERO
+	game._process(0.1)
+	PlayerStats._regen_stats(0.1)
+	expect(PlayerStats.get_stat("stamina")>used,"Stamina recovers after running")
+	var xp := PlayerStats.total_xp
+	PlayerStats.add_xp(-15)
+	expect(PlayerStats.total_xp==xp,"Reject negative XP")
+	var path := OS.get_environment("PE_QA")
+	if path!="":
+		var key := FileAccess.get_file_as_string(path.path_join("test-public.pem"))
+		var sig := FileAccess.get_file_as_string(path.path_join("test.sig"))
+		expect(IslandCheckout.verify("test-profile","aurora",sig,key),"Merchant to client signature")
+		expect(not IslandCheckout.verify("other","aurora",sig,key),"No receipt reuse across profiles")
+		expect(not IslandCheckout.verify("test-profile","sunset",sig,key),"No receipt reuse across SKUs")
+	expect(not IslandCheckout.enabled() and IslandCheckout.intent("player","aurora")=="","No collection in alpha")
+	expect(IslandExtras.clean_name("  ")=="" and IslandExtras.clean_name("A")=="","Invalid names")
+	expect(IslandExtras.clean_name("नमस्ते")=="नमस्ते","Unicode name storage")
+
+func test_customization() -> void:
+	var sample := Image.create(180,240,false,Image.FORMAT_RGB8)
+	sample.fill(Color("#d6a287"))
+	sample.fill_rect(Rect2i(0,0,180,58),Color("#884f39"))
+	sample.fill_rect(Rect2i(0,180,180,60),Color("#82bbed"))
+	var palette := IslandExtras.DEFAULT.duplicate(true)
+	expect(IslandExtras.match_photo(sample.save_png_to_buffer(),palette) and palette.skin==3 and palette.hair==1 and palette.dye==1,"PNG preset sampling")
+	expect(IslandExtras.match_photo(sample.save_jpg_to_buffer(),palette) and palette.hair==1,"JPEG preset sampling")
+	var png := sample.save_png_to_buffer()
+	png[16] = 127
+	expect(not IslandExtras.match_photo(png,palette) and not IslandExtras.match_photo(PackedByteArray([1,2]),palette),"Invalid and oversized images refused")
+	for word in ["River","River","Sky"]:
+		game.choose("edit")
+		await frame()
+		press("rename")
+		await frame()
+		game.editor.text = word
+		press("submit")
+		await frame()
+		expect(game.ui.page=="studio","Name returned to studio")
+		press("begin")
+		await frame()
+		expect(GameManager.player_data.name==word and life.state.plus.changes==(2 if word=="Sky" else 1),"Only saved changes count")
+	game.choose("edit")
+	game.choose("rename")
+	expect(game.ui.page=="studio","Third rename blocked")
+	game.choose("photo")
+	game._use_photo(sample.save_png_to_buffer())
+	expect(game.draft.hair==1 and life.state.plus.hair==0,"Photo remains a draft")
+	game.choose("back")
+	expect(life.state.plus.hair==0,"Back discards style")
+	game.ui.toast_clock = 0
+	game.choose("phone")
+	await frame()
+	press("store")
+	await frame()
+	await capture("shop")
+	for key in IslandExtras.CATALOG:
+		var before := MoneySystem.cash
+		press("inspect/"+key)
+		await frame()
+		press("equip")
+		await frame()
+		expect(key in life.state.plus.owned and MoneySystem.cash==before-IslandExtras.CATALOG[key][1],"Purchased "+key)
+		if key=="fox":
+			expect(game.world.pet!=null,"Companion spawned")
+			game.choose("close")
+			await frame()
+			await capture("companion")
+			game.choose("store")
+			await frame()
+	var cash := MoneySystem.cash
+	IslandExtras.shop(life.state,"outfit")
+	IslandExtras.shop(life.state,"outfit")
+	IslandExtras.shop(life.state,"unknown")
+	expect(MoneySystem.cash==cash,"Re-equipping is free")
+	expect(game.world.motor.scene_file_path.ends_with("Voyager.glb") and game.world.garden!=null,"Car and home changes visible")
+	game.choose("premium")
+	await frame()
+	press("sample/aurora")
+	await frame()
+	game.ui.toast_clock = 0
+	await capture("look")
+	expect(life.state.plus.premium=="" and game.ui.hits.all(func(h: Dictionary): return h.id!="checkout"),"Preview grants no ownership or payment option")
+	game.choose("close")
+	game.choose("edit")
+	game.choose("gender/male")
+	game.choose("zoom")
+	await frame()
+	await capture("jacket")
+	game.choose("back")
+	expect(SaveManager.save_game(0) and SaveManager.load_game(0) and life.state.plus.changes==2 and life.state.plus.owned.size()==5,"Profile, renames and purchases persist")
+
+func test_stories() -> void:
+	var e: Dictionary = life.state.plus
+	var seen := {}
+	for region_id in 4:
+		for episode in 36:
+			var info := IslandTales.generate(215,region_id,episode,life.data.residents)
+			var card: Array = info.card
+			seen[card[0]] = true
+			for choice in [3,4]:
+				var points: Dictionary = life.data.regions[region_id].points
+				expect(points.has(card[2]) and points.has(card[choice][1]) and points.has(info.finish) and info.finish not in [card[2],card[choice][1]],"Valid generated route")
+	expect(seen.size()==6,"Every story template reached")
+	game.choose("stories")
+	await frame()
+	press("auto")
+	await frame()
+	game.ui.toast_clock = 0
+	await capture("story")
+	press("accept")
+	walk_to("terminal")
+	life.travel(1)
+	expect(life.state.region==0,"Active story cannot change island")
+	for choice in [0,1]:
+		game.world.advance(0.1,Vector2.ZERO,0)
+		var index: int = game.world.resident_index
+		expect(index>=0 and life.data.residents[index]==IslandTales.offer(life).npc and game.world.people[index].position.distance_to(game.world.meeting)<0.01,"Correct NPC at story stop")
+		var initial := MoneySystem.cash
+		walk_to(life.objective())
+		game.choose("use")
+		await frame()
+		await capture("choice"+str(choice))
+		press("scene/"+str(choice))
+		expect(e.branch==choice and e.stage==1,"Branch recorded")
+		IslandTales.act(life,2)
+		expect(e.stage==1,"Remote delivery blocked")
+		expect(SaveManager.save_game(0) and SaveManager.load_game(0),"Resume story")
+		e = life.state.plus
+		expect(e.branch==choice and e.stage==1,"Choice persisted")
+		walk_to(life.objective())
+		game.choose("scene/2")
+		walk_to(life.objective())
+		var pay: int = IslandTales.offer(life).pay
+		game.choose("scene/2")
+		game.choose("scene/2")
+		expect(e.completed==choice+1 and e.active and e.stage==0 and MoneySystem.cash==initial+pay,"One reward and automatic follow-up")
+	game.choose("skip")
+	expect(not e.active and e.completed==2,"Skip without reward")
+
+func test_residents() -> void:
+	var resident: String = life.data.residents[0]
+	var stock := InventorySystem.get_item_count("apple")
+	var first := life.talk(resident)
+	expect(first.contains("pier lamps"),"Ari gives a personal tip")
+	life.talk(resident)
+	expect(InventorySystem.get_item_count("apple")==stock,"No same-day gift")
+	for i in 2:
+		WorldTime.game_time_seconds += 86400
+		life.talk(resident)
+	life.talk(resident)
+	expect(InventorySystem.get_item_count("apple")==stock+1,"One friendship gift on third day")
+	var t := WorldTime.game_time_seconds
+	WorldTime._process(1)
+	expect(is_equal_approx(WorldTime.game_time_seconds-t,30.0),"Long stall advances at most 250 ms")
+	var level := PlayerStats.level
+	var needed := level*500 - PlayerStats.current_xp
+	PlayerStats.add_xp(needed + level*500)
+	expect(PlayerStats.level==level+1 and PlayerStats.current_xp==level*500,"Multiple level thresholds are recomputed")

@@ -78,6 +78,8 @@ func remove_item(item_id: String, count: int = 1) -> bool:
 	return remaining == 0
 
 func has_item(item_id: String, count: int = 1) -> bool:
+	if item_id.is_empty() or count <= 0:
+		return false
 	var total := 0
 	for slot in slots:
 		if slot["item_id"] == item_id:

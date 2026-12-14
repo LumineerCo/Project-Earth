@@ -9,7 +9,7 @@ signal save_failed(slot: int, reason: String)
 
 const SAVE_DIR := "user://saves/"
 const MAX_SLOTS := 10
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const MAX_BYTES := 2097152
 var recovered := false
 var directory := SAVE_DIR
@@ -56,6 +56,13 @@ func _valid(data: Dictionary) -> bool:
 	}):
 		return false
 	var s: Dictionary = data.player_data.life
+	if data.timestamp < 0 or data.world_seed < 0 or data.world_seed > 4294967295 or data.player_data.player_id.is_empty():
+		return false
+	if IslandExtras.clean_name(data.player_data.name) == "" or not IslandExtras.valid(s) or not IslandCheckout.valid(data.player_data):
+		return false
+	for key in ["rides","harvests","shifts","miles"]:
+		if s[key] < 0 or s[key] > 1000000000:
+			return false
 	if s.region < 0 or s.region > 3 or absf(s.x)>60 or absf(s.z)>60 or s.fuel<0 or s.fuel>100:
 		return false
 	if s.paint < 0 or s.paint >= IslandLife.PAINT.size() or (s.driving and not s.car):
@@ -72,8 +79,39 @@ func _valid(data: Dictionary) -> bool:
 			if not _matches(value,0) or value<0 or value>=4 or seen.has(int(value)):
 				return false
 			seen[int(value)] = true
+	var visited: Array = s.visited.map(func(i: float) -> int: return int(i))
+	if int(s.region) not in visited or 0 not in visited or (s.finished and s.stamps.size()!=4):
+		return false
+	if s.furniture and not s.house or s.job=="taxi" and not s.car or s.driving and s.fuel<=0:
+		return false
+	if s.crop < -1 or s.crop > data.world_time.game_time_seconds or s.last_shift > s.shifts:
+		return false
+	if s.cafe and (s.paid<0 or s.last_shift<0):
+		return false
+	for stamp in s.stamps:
+		if int(stamp) not in visited or s.shifts<1:
+			return false
+	var found := {}
+	for bird in s.birds:
+		if not bird is String or found.has(bird):
+			return false
+		for island in s.visited:
+			if bird in defs.wildlife[int(island)]:
+				found[bird] = true
+		if not found.has(bird):
+			return false
+	var stats: Dictionary = data.player_stats
+	if stats.level<1 or stats.level>1000000 or stats.current_xp<0 or stats.current_xp>=stats.level*500 or stats.total_xp<stats.current_xp:
+		return false
+	for k in PlayerStats.max_stats:
+		var cap: float = 100.0 + (5.0*(stats.level-1) if k in ["health","stamina"] else 0.0)
+		if stats.max_stats[k]!=cap or stats.stats[k]<0 or stats.stats[k]>cap:
+			return false
+	for k in PlayerStats.skills:
+		if stats.skills[k]<1 or stats.skills[k]>1000000 or stats.skill_xp[k]<0 or stats.skill_xp[k]>=100*stats.skills[k]:
+			return false
 	for friend in s.friends.values():
-		if not _matches(friend,{"day":0,"visits":0}):
+		if not _matches(friend,{"day":0,"visits":0}) or friend.visits < 1 or friend.day < 0:
 			return false
 	var money: Dictionary = data.money_system
 	if money.cash < 0 or money.cash > MoneySystem.MAX_CASH or money.bank_balance < 0 or money.bank_balance > MoneySystem.MAX_BANK:
@@ -88,6 +126,10 @@ func _valid(data: Dictionary) -> bool:
 		return false
 	if data.inventory_system.slots.size() != InventorySystem.DEFAULT_SLOTS or data.inventory_system.max_slots != InventorySystem.DEFAULT_SLOTS:
 		return false
+	var weight := 0.0
+	var capacity: float = 50.0+(stats.skills.strength-1)*0.5
+	if data.inventory_system.max_weight != capacity:
+		return false
 	for entry in data.inventory_system.slots:
 		if not _matches(entry,{"item_id":"","count":0}):
 			return false
@@ -96,18 +138,40 @@ func _valid(data: Dictionary) -> bool:
 			continue
 		if not item or entry.count < 1 or entry.count > item.max_stack:
 			return false
-	if not data.shops.shops.has(IslandLife.MARKET):
+		weight += item.weight * entry.count
+	if weight>capacity+0.00001 or not data.shops.shops.has(IslandLife.MARKET):
 		return false
-	for shop in data.shops.shops.values():
+	var templates: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ShopManager.SHOPS_DATA_PATH))
+	var ids := {}
+	for template in templates.shops:
+		ids[template.shop_id] = template.inventory.map(func(row: Dictionary) -> String: return row.item_id)
+	if data.shops.shops.size()!=ids.size():
+		return false
+	for code in data.shops.shops:
+		var shop = data.shops.shops[code]
 		if not _matches(shop,{"shop_id":"","position":[],"open_hours":[],"inventory":[],"money_reserve":0.0,"price_modifier":0.0}):
 			return false
+		if not ids.has(code) or shop.shop_id != code or shop.money_reserve < 0 or shop.price_modifier<=0 or shop.price_modifier>100:
+			return false
+		for field in ["shop_name","shop_type","district_id","building_id"]:
+			if not shop.get(field,"") is String:
+				return false
+		for coords in ["position","open_hours"]:
+			for number in shop[coords]:
+				if not _matches(number,0.0):
+					return false
 		if shop.position.size()!=3 or shop.open_hours.size()!=2:
 			return false
 		for entry in shop.inventory:
 			if not _matches(entry,{"item_id":"","price":0.0,"base_price":0.0,"stock":0,"max_stock":0,"base_demand":0.0}):
 				return false
-			if entry.price <= 0 or entry.stock<0 or entry.stock>entry.max_stock:
+			if entry.item_id not in ids[code] or entry.max_stock<1 or entry.base_price<=0 or entry.base_demand<0:
 				return false
+			ids[code].erase(entry.item_id)
+			if entry.price <= 0 or entry.price>1000000 or entry.stock<0 or entry.stock>entry.max_stock:
+				return false
+		if not ids[code].is_empty():
+			return false
 	return true
 
 func _read(path: String) -> Dictionary:
@@ -122,13 +186,21 @@ func _read(path: String) -> Dictionary:
 	var body: String = json.data.body
 	if body.sha256_text() != json.data.digest or json.parse(body) != OK:
 		return {}
-	return json.data if json.data is Dictionary and _valid(json.data) else {}
+	if not json.data is Dictionary:
+		return {}
+	var data: Dictionary = json.data
+	if data.get("save_version")==2 and _matches(data,{"player_data":{"life":{}}}):
+		data.player_data.life.plus = IslandExtras.DEFAULT.duplicate(true)
+		data.save_version = SAVE_VERSION
+	return data if _valid(data) else {}
 
 func _best(slot: int) -> Dictionary:
 	if slot < 0 or slot >= MAX_SLOTS:
 		return {}
 	var path := _slot_path(slot)
 	var data := _read(path)
+	if data.is_empty():
+		data = _read(path+".tmp")
 	if data.is_empty():
 		data = _read(path+".bak")
 	return data
@@ -168,6 +240,9 @@ func load_game(slot: int = 0) -> bool:
 	for key in IslandLife.INITIAL:
 		if IslandLife.INITIAL[key] is int:
 			state[key] = int(state[key])
+	for key in IslandExtras.DEFAULT:
+		if IslandExtras.DEFAULT[key] is int:
+			state.plus[key] = int(state.plus[key])
 	for key in ["stamps","visited"]:
 		state[key] = state[key].map(func(value: float) -> int: return int(value))
 	WorldTime.deserialize(data.world_time)

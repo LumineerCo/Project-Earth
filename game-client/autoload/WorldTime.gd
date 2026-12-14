@@ -51,6 +51,7 @@ func _ready() -> void:
 	DebugManager.log_info("WorldTime", "Initialized at day %d, %02d:%02d" % [get_day(), get_hour(), get_minute()])
 
 func _process(delta: float) -> void:
+	delta = GameManager.simulation_step(delta)
 	game_time_seconds += delta * time_scale
 	_check_ticks()
 

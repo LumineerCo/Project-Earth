@@ -51,6 +51,7 @@ var skill_xp: Dictionary = {
 }
 
 var level: int = 1
+var sprinting := false
 var total_xp: int = 0
 var current_xp: int = 0
 
@@ -60,11 +61,13 @@ func _ready() -> void:
 	DebugManager.log_info("PlayerStats", "Player stats initialized")
 
 func _process(delta: float) -> void:
+	delta = GameManager.simulation_step(delta)
 	_decay_stats(delta)
 	_regen_stats(delta)
 	_check_death()
 
 func reset_to_default() -> void:
+	sprinting = false
 	stats = {
 		"health": 100.0,
 		"stamina": 100.0,
@@ -110,7 +113,7 @@ func _regen_stats(delta: float) -> void:
 	if stats["hunger"] > 20.0 and stats["thirst"] > 20.0:
 		_modify_stat("health", HEALTH_REGEN_RATE * delta)
 
-	if not Input.is_action_pressed("sprint"):
+	if not sprinting:
 		_modify_stat("stamina", STAMINA_REGEN_RATE * delta)
 
 	if stats["hunger"] < 20.0 or stats["thirst"] < 20.0:
@@ -130,7 +133,7 @@ func _modify_stat(stat_name: String, amount: float) -> void:
 		stat_changed.emit(stat_name, stats[stat_name])
 
 func add_skill_xp(skill_name: String, amount: int) -> void:
-	if not skill_xp.has(skill_name):
+	if amount <= 0 or not skill_xp.has(skill_name):
 		return
 	skill_xp[skill_name] += amount
 	var xp_needed := _xp_for_next_level(skills[skill_name])
@@ -141,6 +144,8 @@ func add_skill_xp(skill_name: String, amount: int) -> void:
 		xp_needed = _xp_for_next_level(skills[skill_name])
 
 func add_xp(amount: int) -> void:
+	if amount <= 0:
+		return
 	total_xp += amount
 	current_xp += amount
 	var xp_needed := level * 500
@@ -148,6 +153,7 @@ func add_xp(amount: int) -> void:
 		current_xp -= xp_needed
 		level += 1
 		_on_level_up()
+		xp_needed = level * 500
 
 func _xp_for_next_level(current_level: int) -> int:
 	return current_level * 100

@@ -51,7 +51,7 @@ var _hint: Label = null
 ## ──────────────────────────────────────────────
 
 func _ready() -> void:
-	if not OS.is_debug_build():
+	if not OS.has_feature("editor"):
 		process_mode = PROCESS_MODE_DISABLED
 		return
 	layer = 100  # Above HUD/pause menu

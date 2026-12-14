@@ -23,6 +23,8 @@ run_engine() {
     grep -E 'COMPLETE|^Passed:' "$path" || true
 }
 python3 tools/check_content.py
+export PE_QA="$qa_dir"
+python3 -B ../gateway/test_merchant.py
 run_engine import --import
 run_engine scan tests/Scan.tscn
 grep -Eq 'SCAN COMPLETE .* 0 failures' "$qa_dir/scan.log"

@@ -23,6 +23,15 @@ var step_phase := 0.0
 var last_position := Vector2.ZERO
 var guide: Node3D
 var deer: Node3D
+var pet: Node3D
+var garden: Node3D
+var studio: Node3D
+var model_view: Node3D
+var turn := 0.0
+var close_up := false
+var actor_destination := ""
+var resident_index := -1
+var meeting := Vector3.ZERO
 
 func construct(model: IslandLife) -> void:
 	build_city(model)
@@ -68,9 +77,9 @@ func construct(model: IslandLife) -> void:
 		ring.material_override.emission_energy_multiplier = 0.34
 		add_child(ring)
 		if key=="dispatch":
-			guide = Actors.person(self,0 if life.state.region in [0,2] else 3)
+			guide = Actors.person(self,[2,1,4,3][int(life.state.region)])
 			guide.position = Vector3(p.x,0.122,p.y-0.35)
-	avatar = Actors.person(self,-1)
+	avatar = Actors.person(self,-1,life.state.plus)
 	avatar.rotation.y = yaw+PI
 	last_position = life.pos
 	vehicle_update()
@@ -79,7 +88,7 @@ func construct(model: IslandLife) -> void:
 		citizen.add_to_group("npcs")
 		people.append(citizen)
 	for i in 6:
-		var auto := Actors.car(self,VEHICLES[i%5])
+		var auto := Actors.car(self,VEHICLES[i%5],i%3==1)
 		auto.add_to_group("vehicles")
 		traffic.append(auto)
 	if life.state.region==0:
@@ -102,14 +111,16 @@ func construct(model: IslandLife) -> void:
 		foxes.append(Actors.fox(self,0.38*i))
 	deer = preload("res://art/Doe.glb").instantiate()
 	add_child(deer)
+	refresh_extras()
 	advance(0,Vector2.ZERO,0)
 
 func vehicle_update() -> void:
 	if paint != int(life.state.paint):
 		if motor:
+			remove_child(motor)
 			motor.queue_free()
 		paint = int(life.state.paint)
-		motor = Actors.car(self,IslandLife.PAINT[paint])
+		motor = Actors.car(self,IslandLife.PAINT[paint],life.state.plus.wagon)
 		motor.rotation.y = avatar.rotation.y
 
 func can_enter(p: Vector2, radius: float) -> bool:
@@ -239,7 +250,8 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 	last_position = pos
 	var stride := clampf(travelled/maxf(dt,0.001)/3.1,0,1)
 	step_phase += minf(travelled*3.28,dt*16.8)
-	Actors.pose(avatar,step_phase,stride,jump)
+	Actors.pose(avatar,step_phase if stride>0.01 else tick*1.5,stride,jump)
+	_follow(dt,p)
 	Actors.roll(motor,travelled)
 	_ferry_update()
 	var d := p-guide.position
@@ -252,6 +264,21 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 		traffic[i].position = Vector3(line,0.052,along) if i<3 else Vector3(along,0.052,line)
 		traffic[i].rotation.y = (0 if i<3 else PI/2)+(PI if lead<0 else 0.0)
 		Actors.roll(traffic[i],dt*6.5)
+	# Assign the speaking resident to the current errand, without spawning a duplicate.
+	var active: bool = life.state.plus.active and life.state.job==""
+	var mark := str(life.state.plus.serial)+"/"+str(life.state.plus.stage) if active else ""
+	if mark!=actor_destination:
+		actor_destination = mark
+		resident_index = -1
+		if active:
+			var story := IslandTales.offer(life)
+			resident_index = life.data.residents.find(story.npc)
+			var center := life.point(story.goal)
+			for a in 8:
+				var at := center+Vector2.RIGHT.rotated(a*PI/4)*1.45
+				if can_enter(at,0.45):
+					meeting = Vector3(at.x,0.12,at.y)
+					break
 	for i in people.size():
 		var hour := WorldTime.get_hour()
 		var line := float(ROADS[i%3])+(-5.1 if i%2 else 5.1)
@@ -264,16 +291,38 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 		elif hour>=9 and hour<15:
 			walk = -12.0+(i%4)*6.0
 			moving = 0
-		people[i].position = Vector3(line,0.12,walk) if i<4 else Vector3(walk,0.12,line)
-		people[i].rotation.y = (0.0 if i<4 else PI/2)+(PI if cos(t)<0 else 0.0)
+		var destination := Vector3(line,0.12,walk) if i<4 else Vector3(walk,0.12,line)
+		var citizen := people[i]
+		if i==resident_index:
+			destination = meeting
+			moving = 0
+		var toward := p-citizen.position
+		var facing := (0.0 if i<4 else PI/2)+(PI if cos(t)<0 else 0.0)
+		if toward.length()<2.6 and not life.state.driving and i!=resident_index:
+			moving = 0
+		elif dt==0 or i==resident_index or citizen.position.distance_to(destination)>15 and toward.length()>12:
+			citizen.position = destination
+		else:
+			var prev := citizen.position
+			citizen.position = prev.move_toward(destination,dt*1.95)
+			var step := citizen.position-prev
+			if step.length()>0.001:
+				facing = atan2(step.x,step.z)
+				moving = clampf(step.length()/maxf(0.001,dt*1.9),0,1)
+		toward = p-citizen.position
+		if toward.length()<3.2 and moving<0.2:
+			facing = atan2(toward.x,toward.z)
+		citizen.rotation.y = lerp_angle(citizen.rotation.y,facing,1-exp(-dt*10)) if dt>0 else facing
 		people[i].visible = people[i].position.distance_squared_to(p)<2800
 		if people[i].position.distance_squared_to(p)<1450:
-			Actors.pose(people[i],tick*7.8+i,0.77*moving,0)
+			Actors.pose(people[i],tick*(7.8 if moving>0 else 1.5)+i,0.77*moving,0)
 	_wildlife()
 	var day := clampf(sin((WorldTime.get_day_progress()-0.25)*TAU)*1.6,0,1)
 	var wet := life.weather()=="Rain"
 	sun.light_energy = 0.065+day*(0.43 if wet else 1.04)
-	sun.light_color = Color("#deb3af").lerp(Color("#ffebce"),day)
+	sun.rotation_degrees.x = -15.0-day*32.0
+	sun.rotation_degrees.y = 32.0+(WorldTime.get_day_progress()-0.5)*128.0
+	sun.light_color = Color("#ffad7a").lerp(Color("#fff1db"),day)
 	sun.shadow_enabled = life.state.shadows
 	env.ambient_light_color = Color("#455587").lerp(Color("#c9d6e5"),day)
 	env.background_energy_multiplier = 0.12+day*(0.54 if wet else 1.06)
@@ -289,3 +338,123 @@ func _ferry_update() -> void:
 	ferry.rotation.y = 0.15
 	ferry.rotation.z = 0.021*sin(tick*0.71)
 	ferry.position = Vector3(74,-0.23+0.087*sin(tick),fmod(tick*3,128)-64 if life.state.finished else -38.0)
+
+func refresh_extras() -> void:
+	var e: Dictionary = life.state.plus
+	if pet:
+		pet.queue_free()
+		pet = null
+	if e.pet=="fox":
+		pet = Actors.fox(self,0)
+		pet.scale *= 0.66
+	elif e.pet=="fawn":
+		pet = preload("res://art/Doe.glb").instantiate()
+		pet.scale *= 0.69
+		add_child(pet)
+	if pet:
+		pet.position = avatar.position
+	if garden:
+		garden.queue_free()
+		garden = null
+	if e.garden:
+		garden = Node3D.new()
+		add_child(garden)
+		var addr := life.point("home")
+		garden.position = Vector3(addr.x,0.12,addr.y)
+		for side in [-1,1]:
+			var base := Vector3(side*1.68,0,0)
+			cylinder(garden,base+Vector3.UP*0.26,0.24,0.52,"#a24f34",0.37)
+			cylinder(garden,base+Vector3.UP*0.52,0.39,0.10,"#dc8352")
+			for j in 12:
+				var angle := j*2.4
+				var sprig := base+Vector3(0.27*sin(angle),0.72+0.09*sin(2*angle),0.27*cos(angle))
+				var leaf := part(garden,sprig,Vector3(0.12,0.5,0.07),"#5d863c" if j%2 else "#8daf54")
+				leaf.rotation = Vector3(0.7,angle,0)
+				if j%2:
+					cylinder(garden,sprig+Vector3.UP*0.21,0.096,0.12,"#ffc649",0.061)
+	paint = -1
+	vehicle_update()
+
+func _follow(dt: float, p: Vector3) -> void:
+	if not pet:
+		return
+	pet.visible = not life.state.driving
+	if not pet.visible:
+		pet.position = p
+		return
+	var delta := p-pet.position
+	var length := delta.length()
+	var placed := false
+	if length > 4.0 or length < 0.35:
+		for i in 8:
+			var side := Vector2.RIGHT.rotated(i*PI/4)
+			if can_enter(life.pos+side*1.32,0.32):
+				pet.position = p+Vector3(side.x,0,side.y)*1.32
+				placed = true
+				break
+	elif length>1.32:
+		var goal := pet.position.move_toward(p,minf(length-1.30,dt*5.8))
+		if can_enter(Vector2(goal.x,goal.z),0.26):
+			pet.position = goal
+			pet.rotation.y = lerp_angle(pet.rotation.y,atan2(delta.x,delta.z),1-exp(-dt*9))
+			placed = true
+	if life.state.plus.pet=="fox":
+		pet.get_node("AnimationPlayer").speed_scale = 1.6 if placed else 0.0
+	else:
+		pet.get_node("Neck").rotation.x = 0.09*sin(tick*2)
+		for j in 4:
+			pet.get_node("Leg"+str(j)).rotation.x = (0.27 if placed else 0.0)*sin(tick*12)*(1 if j in [1,2] else -1)
+
+func replace_avatar() -> void:
+	var old := avatar
+	avatar = Actors.person(self,-1,life.state.plus)
+	avatar.position = old.position
+	avatar.rotation = old.rotation
+	old.get_node("Skeleton3D/Walker").mesh = null
+	remove_child(old)
+	old.queue_free()
+	WorldInspector.set_player(avatar)
+
+func present(style: Dictionary) -> void:
+	if not studio:
+		studio = Node3D.new()
+		add_child(studio)
+		studio.position.y = 90
+		part(studio,Vector3(0,1,-3),Vector3(30,14,0.1),"#315562")
+		part(studio,Vector3(0,-0.18,0),Vector3(28,0.1,14),"#344e58")
+		cylinder(studio,Vector3(0,-0.078,0),0.72,0.14,"#182f3a")
+		cylinder(studio,Vector3(0,-0.01,0),0.725,0.018,"#69dece")
+		for i in 2:
+			var light := OmniLight3D.new()
+			studio.add_child(light)
+			light.position = Vector3(1.6,2.2,-1.35) if i else Vector3(-1.5,2.6,2)
+			light.omni_range = 6
+			light.light_color = Color("#9ae3ff") if i else Color("#fff2df")
+			light.light_energy = 1.55 if i else 1.85
+	if model_view:
+		model_view.get_node("Skeleton3D/Walker").mesh = null
+		studio.remove_child(model_view)
+		model_view.queue_free()
+	model_view = Actors.person(studio,-1,style)
+	studio.visible = true
+	sun.light_energy = 0.32
+	env.ambient_light_color = Color("#d9e3ee")
+	env.fog_density = 0.002
+	showcase(0.0)
+
+func showcase(dt: float) -> void:
+	tick += dt
+	camera.fov = 38
+	var depth := 1.22 if close_up else 3.33
+	var look_y := (1.43*model_view.scale.y) if close_up else 0.955
+	var width := get_viewport().get_visible_rect().size
+	var offset := 320.0*2*tan(deg_to_rad(camera.fov*0.5))*depth/width.y
+	camera.position = studio.position+Vector3(offset,look_y,depth)
+	camera.rotation = Vector3.ZERO
+	model_view.rotation.y = turn+0.09*sin(tick*0.8)
+	Actors.pose(model_view,tick*1.4,0,0)
+
+func leave_studio() -> void:
+	if studio:
+		studio.visible = false
+		advance(0,Vector2.ZERO,0)

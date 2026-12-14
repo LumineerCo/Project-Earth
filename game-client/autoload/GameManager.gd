@@ -28,7 +28,7 @@ signal game_saved()
 var current_state: GameState = GameState.BOOTING
 var player_data: Dictionary = {}
 var world_seed: int = 0
-var game_version: String = "0.2.0-alpha"
+var game_version: String = "0.3.0-alpha"
 var is_online: bool = false
 
 ## ──────────────────────────────────────────────
@@ -179,3 +179,7 @@ func _generate_uuid() -> String:
 	bytes[8] = (bytes[8] & 0x3F) | 0x80
 	var hex := bytes.hex_encode()
 	return "%s-%s-%s-%s-%s" % [hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20, 12)]
+
+# Treat long stalls as suspended time across motion, survival and the clock.
+func simulation_step(delta: float) -> float:
+	return clampf(delta,0.0,0.25)

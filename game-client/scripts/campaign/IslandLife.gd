@@ -16,7 +16,7 @@ const INITIAL := {
 	"fuel": 100.0, "paint": 0, "house": false, "furniture": false, "cafe": false,
 	"paid": -1, "last_shift": -1, "crop": -1.0, "harvests": 0, "job": "", "step": 0, "shifts": 0,
 	"visited": [], "stamps": [], "friends": {}, "birds": [], "finished": false,
-	"pin": "", "miles": 0.0, "sound": true, "shadows": true, "assist": false
+	"pin": "", "miles": 0.0, "sound": true, "shadows": true, "assist": false, "plus":IslandExtras.DEFAULT
 }
 var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 var jobs: Dictionary = {}
@@ -71,6 +71,8 @@ func season_name() -> String:
 func objective() -> String:
 	if state.job != "":
 		return job_target()
+	if state.plus.active:
+		return IslandTales.offer(self).goal
 	if state.shifts == 0:
 		return "dispatch"
 	if not state.region in state.stamps:
@@ -84,6 +86,8 @@ func objective() -> String:
 func goal_text() -> String:
 	if state.job != "":
 		return "%s • %s" % [jobs[state.job].job_name, title(job_target())]
+	if state.plus.active:
+		return IslandTales.offer(self).title+"  •  "+str(state.plus.stage+1)+"/3"
 	if state.shifts == 0:
 		return "Meet %s • Take a shift" % region.host
 	if not state.region in state.stamps:
@@ -187,6 +191,8 @@ func travel(index: int) -> String:
 		return "Choose a different destination at the terminal."
 	if state.job != "":
 		return "Finish your shift or cancel it on the phone."
+	if state.plus.active:
+		return "Finish or skip your phone story before flying."
 	# The free crew route prevents a player being stranded without cash.
 	state.region = index
 	state.driving = false
@@ -207,7 +213,20 @@ func ride() -> String:
 	state.driving = not state.driving
 	return "Drive with the movement controls." if state.driving else "Car stored in your garage."
 
+const NEIGHBORS := [
+	"Try the night shift. The pier lamps look like stars from the curb.",
+	"Keep an apple for the walk back. You can eat straight from your bag.",
+	"I take the crew flights. Just wrap up your shift and stories first.",
+	"My first car ran out of charge here. Motor works topped it up for free.",
+	"Check the trail each hour. You might see a new bird.",
+	"I run the café. Work a shift before coming back for the next day's share.",
+	"Save for the kitchen. Breakfast is included every time you sleep.",
+	"The phone has stories from our neighbors. We could use a hand."
+]
+
 func talk(name: String) -> String:
+	if name!=region.host and name not in data.residents:
+		return "Find a resident nearby."
 	var key := str(int(state.region)) + "/" + name
 	var friend: Dictionary = state.friends.get(key, {"day":-1, "visits":0})
 	if friend.day == WorldTime.get_day():
@@ -217,7 +236,14 @@ func talk(name: String) -> String:
 	state.friends[key] = friend
 	PlayerStats.add_skill_xp("charisma", 30)
 	MemoryEventBus.record_simple(MemoryEventType.CONVERSATION, "player", key)
-	return "%s • %s" % [name, region.opening if friend.visits == 1 else region.again]
+	if name==region.host:
+		return "%s • %s" % [name,region.opening if friend.visits==1 else region.again]
+	if friend.visits%3==0 and InventorySystem.add_item(ItemDatabase.get_item("apple"),1)==0:
+		return "%s • Good to see you again, %s. Here’s an apple for the road." % [name,GameManager.player_data.name]
+	if state.plus.active and IslandTales.offer(self).npc==name:
+		return name+" • "+IslandTales.offer(self).line
+	var hint: int = (data.residents.find(name)+int(friend.visits)-1)%NEIGHBORS.size()
+	return "%s • %s" % [name,NEIGHBORS[hint]]
 
 func rest(hours: int) -> void:
 	WorldTime.game_time_seconds += hours * 3600

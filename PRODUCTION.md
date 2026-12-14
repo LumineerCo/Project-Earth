@@ -1,8 +1,67 @@
 # Project Earth • The First Crossing
 
+**LumineerCo | Production record 03 | 14 December 2026 | Stories alpha 0.3.0**
+
+[Player guide](PLAYER-GUIDE.md) · [Detailed defect register](BUGS-AND-SOLUTIONS.md) · [Merchant work](gateway/README.md) · [Art sources](ART-CREDITS.md) · [Checksums](docs/SHA256SUMS)
+
+## Release 0.3.0 • Stories
+
+![Live character selection](docs/stories/female.jpg)
+
+**Scope** — four playable island districts, an offline story campaign, repeatable side stories, editable players, NPC encounters, earnable clothing, pets, property upgrades and two vehicles. The requested “3.5D” direction is implemented through real-time perspective, animated rigs, material variation, lighting and portrait framing. The visual target is more natural 3D. Production still needs art, animation and hardware work to approach photorealism. This release has no live billing or online account service.
+
+### Production steps
+
+| Step | Responsibility | Execution and evidence |
+|---|---|---|
+| 33 | Research | Reviewed 450bbe3 and ran the existing 397-assertion journey. Traced input, stat regeneration, transfers, price rounding, ownership, save rotation, modal menus and actor rigs. Recorded the gaps in the [defect register](BUGS-AND-SOLUTIONS.md). |
+| 34 | Product | Kept the ferry campaign and all side stories free. Reserved rupee pricing for optional cosmetic finishes. Defined one local profile with a free initial name and two saved name changes. Avoided pay-to-win bonuses, consumable purchases and random paid outcomes. |
+| 35 | Privacy | Chose preset matching over storing photographs. Reviewed [Godot native file-dialog behavior](https://docs.godotengine.org/en/stable/classes/class_filedialog.html). Added local PNG/JPEG header, size and pixel checks, browser file selection, sampling, manual overrides and cancellation. No face recognition or gender inference. |
+| 36 | Character art | Produced two clothed MakeHuman variants with the existing mesh pipeline. Fitted jacket, tee, jeans, hair, brows, eyes and shoes. Shared skeletal naming and isolated the clothing, hair and skin materials of each actor. Added a rotating studio, portrait lens and lamps. |
+| 37 | Visual QA | Rendered the studio, adjusted light intensity and camera distance, changed arm rest angles and fixed preview mesh cleanup. Added a distinct Dispatch appearance, sun movement, breathing, head motion and proximity turns. Checked full and close views. |
+| 38 | Narrative | Authored six local scenarios with two choices each. Derive cast, final stop and bonus from seed, island and sequence. Save route state. Give shifts priority. Verify actual location, one-time pay and optional auto-next. Check 288 route combinations including repeats. |
+| 39 | Simulation | Assigned the relevant resident to a story stop, added personal dialogue, daily visit memory and an every-third-visit gift. Added an animated fox and fawn, a follow distance, obstacle checks and stowing while driving. |
+| 40 | Vehicles and homes | Created Voyager with an estate roof, rails, lights and four wheels. Shared paint and battery with the compact. Added flat planters, ownership checks and shop access from the garage, home, trail, phone and pause menu. |
+| 41 | Interface | Grouped common operations in Phone and Pause. Added camera speed, hints, simpler settings, free name tracking, item details, preview-only paid items and feedback after actions. Reviewed touch target bounds in menus. |
+| 42 | Reliability | Unified frame timing and sprint state. Fixed bank overflow, nonpositive stock checks, resale quotes, multi-level XP, stale input and development-console exposure. Inspected edge cases and added regressions. |
+| 43 | Save engineering | Added version 3 profile defaults, version 2 migration and normalization. Validate progress, equipment, currencies, inventory, stats, catalog, journal and paid claims. Recovered both a staged file and an earlier backup in isolated fixtures. |
+| 44 | Payment research | Reviewed [UPI verification](https://developers.google.com/pay/india/api/web/handle-response) and [distribution policy](https://support.google.com/googleplay/android-developer/answer/9858738). Implemented an MIT-licensed intent adapter, manual reconciliation terminal, SQLite ledger, signed receipts and refund recording. Disabled collection pending merchant readiness. |
+| 45 | Financial QA | Generated a temporary RSA test key. Checked correct credit, rejected evidence, duplicate and concurrent attempts, cross-player replay, cross-item replay and a refund marker. Discarded test keys from deliverables. No money was sent. |
+| 46 | Integration | Ran the resource scanner, core, save, clock, content, campaign, merchant and new feature suites. Fixed numeric array comparisons, a method name collision and headless errors. Repeated validation until the log and exit checks passed. |
+| 47 | Platform builds | Exported Linux and Windows x64, a single-threaded Web build and Android ARM64 with Godot 4.7.2. Used a separate Android package and test signer so the previous install can remain in place. Corrected the themed icon resource path, aligned, re-signed and verified the APK. |
+| 48 | Playtest | Reviewed in-game captures. Exercised both exported Linux and local WebKitGTK with pointer and keyboard controls through character creation, Dispatch and the first courier objective. Read the Linux snapshot to confirm the selected model and job. The web host lacked audio output. |
+| 49 | Delivery | Updated the player guide, credits, issue register, merchant runbook and test instructions. Packaged notices, checked archive integrity and generated [SHA-256 fingerprints](docs/SHA256SUMS). Preserved [0.2.0 fingerprints](docs/SHA256SUMS-0.2.0). |
+
+### Build, verify and recover
+
+Use Linux, Python 3.10+, OpenSSL CLI, Godot 4.7.2 and the matching export templates. For Android this build used JDK 21 and Android SDK build-tools 36.0.0. Set the editor's SDK paths and create a local debug keystore. Keep it outside the repository. Release signing, merchant signing and Android debug signing are separate concerns.
+
+```bash
+bash game-client/tools/verify.sh
+mkdir -p out/{linux,windows,web,android}
+cd game-client
+godot --headless --export-release Linux ../out/linux/ProjectEarth.x86_64
+godot --headless --export-release Windows ../out/windows/ProjectEarth.exe
+godot --headless --export-release Web ../out/web/index.html
+godot --headless --export-debug Android ../out/android/raw.apk
+python3 tools/finalize_android.py ../out/android/raw.apk ../out/android/ProjectEarth-Stories-Android-arm64.apk \
+  --template "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk" \
+  --build-tools "$ANDROID_HOME/build-tools/36.0.0" --debug-keystore "$DEBUG_KEYSTORE"
+```
+
+The finalizer accepts the matching debug template only. It checks the precondition for the Godot themed-icon issue, restores the missing compiled alias, applies ZIP alignment, signs with the debug keystore and verifies the result. If the template differs, inspect the resources before proceeding. Never publish this debug artifact as a store release. Package desktop and web with PLAYER-GUIDE.md, ART-CREDITS.md and the engine notices. Test each archive with `unzip -tq`, calculate SHA-256 and compare with the manifest for the distributed files. Rebuilt binaries may differ by signer and timestamp.
+
+**Final local verification** — 9 content files, 40 service points, 110 loadable resources, 14 base assertions, 1,038 journey assertions and five merchant tests passed. The Android package is co.lumineer.projectearth.stories, version code 3, min SDK 24, ARM64. The four archives passed integrity checks. Android handset, Android native photo picker, Windows runtime, browser audio and real banking flows require separate acceptance. The [open issues table](BUGS-AND-SOLUTIONS.md#open-issues-and-next-acceptance-gates) assigns the follow-up work.
+
+**Recovery** — preserve the full local saves directory before changing versions. A v2 save is upgraded when read, then persisted as v3 on save. Migration requires access to the same data directory. A separate Android app cannot import the other app's private storage automatically. If necessary, retain the old app, restore the previous matching backup and compare progress before replacing any file. Do not send raw saves to public issue trackers.
+
+## Earlier production records
+
+The sections below retain the original scope, commands and limitations of previous releases. Use the instructions above for 0.3.0.
+
 **LumineerCo | Production record 02 | 13 December 2026 | Offline 3D alpha 0.2.0**
 
-[Player controls](PLAYER-GUIDE.md) · [Art sources](ART-CREDITS.md) · [Build fingerprints](docs/SHA256SUMS) · [QA commands](game-client/tests/README.md)
+[Player controls](PLAYER-GUIDE.md) · [Art sources](ART-CREDITS.md) · [Build fingerprints](docs/SHA256SUMS-0.2.0) · [QA commands](game-client/tests/README.md)
 
 ![The starting scene with normal controls](docs/street/play.jpg)
 

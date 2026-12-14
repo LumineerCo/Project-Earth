@@ -106,7 +106,8 @@ func option(words: String, id: String, primary := false) -> void:
 	cursor += 62
 
 func frame(title: String, sub: String) -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#051d2999"))
+	if page not in ["studio","try"]:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("#051d2999"))
 	panel(Rect2(left,top,640,614),GLASS,26)
 	label(Vector2(left+32,top+53),title,34,WHITE,475)
 	label(Vector2(left+32,top+89),sub,19,MINT,574)
@@ -124,6 +125,10 @@ func _draw() -> void:
 	center = size/2
 	left = center.x-320
 	top = center.y-307
+	if page in ["studio","try"]:
+		left = center.x-36
+	if page in ["rename","receipt"]:
+		game.editor.position = center+Vector2(-280,-181)
 	if page == "title":
 		_title()
 		return
@@ -158,7 +163,7 @@ func _title() -> void:
 	button(Rect2(x+40,y+362,444,63),"Continue journey" if keep else "Start your journey","continue" if keep else "new",true)
 	button(Rect2(x+40,y+436,216,54),"New journey" if keep else "How to play","confirm" if keep else "guide")
 	button(Rect2(x+268,y+436,216,54),"Controls" if keep else "Credits","guide" if keep else "credits")
-	label(Vector2(x+41,y+527),"OFFLINE    /    ALPHA   0.2.0",16,SOFT)
+	label(Vector2(x+41,y+527),"OFFLINE    /    ALPHA   0.3.0",16,SOFT)
 	if game.save_problem:
 		label(Vector2(x+40,y+574),"Unreadable save. Start fresh or restore a copy.",18,WHITE)
 
@@ -236,6 +241,8 @@ func _hud() -> void:
 		action = life.title(near)
 		if s.job != "" and near == life.job_target():
 			action = "Complete stop"
+		elif s.plus.active and near==life.objective():
+			action = "Story • Continue"
 	elif talk != "":
 		action = "Talk • "+talk
 
@@ -247,6 +254,8 @@ func _hud() -> void:
 	button(Rect2(size.x-245,size.y-179,106,60),"Exit" if s.driving else "Car","ride")
 	button(Rect2(size.x-131,size.y-179,106,60),"Jump" if not s.driving else "Brake","jump")
 	button(Rect2(241,size.y-105,110,62),"Walk" if game.running else "Run","run")
+	if not s.plus.hints:
+		return
 	panel(Rect2(center.x-278,size.y-57,556,44),GLASS,14)
 	var help := "Drag the street to look around   •   Tap to exit View" if OS.has_feature("mobile") else "WASD  Move    •    Drag  Look    •    E  Use    •    C  View"
 	label(Vector2(center.x-270,size.y-29),help,18,WHITE,540,true)
@@ -256,8 +265,8 @@ func _dialog() -> void:
 	var place := life.closest()
 	match page:
 		"confirm":
-			frame("New journey","Your previous autosave will be replaced.")
-			option("Start over","new",true)
+			frame("New journey","Starting replaces this profile, its items and any receipt access.")
+			option("Create a new character","new",true)
 			option("Keep current save","back")
 		"guide":
 			frame("How to play","Tap the buttons or use arrows and Enter in menus.")
@@ -266,7 +275,7 @@ func _dialog() -> void:
 			paragraph("Buy food at the market. The clinic and flights are free. Use your phone to cancel a shift. Your progress saves after actions and every 30 seconds.")
 			option("Got it","back",true)
 		"credits":
-			frame("Project Earth","The First Crossing   /   0.2.0")
+			frame("Project Earth","The First Crossing   /   0.3.0")
 			paragraph("A LumineerCo game made with Godot. Characters from MakeHuman. Surfaces and sky from Poly Haven. Fox from the Khronos sample collection. See notices for attribution.")
 			option("Godot license","license")
 			option("Third-party notices","notices")
@@ -286,7 +295,8 @@ func _dialog() -> void:
 			frame("Paused","%s    •    World clock stopped" % life.region.name)
 			option("Resume","close",true)
 			option("Save progress","save")
-			option("Settings","settings")
+			pair("Character","edit","Shop & pets","store")
+			pair("Settings","settings","Stories","stories")
 			option("How to play","guide")
 			option("Credits","credits")
 			option("Save and return to title","title")
@@ -294,17 +304,22 @@ func _dialog() -> void:
 				option("Save and quit","quit")
 		"settings":
 			frame("Settings","Changes are saved with this journey.")
-			option("Sounds     /     "+("On" if s.sound else "Off"),"sound")
+			pair("Sound  /  "+toggle(s.sound),"sound","Tips  /  "+toggle(s.plus.hints),"assist_hints")
+			option("Camera speed     /     "+["Slow","Normal","Fast"][int(s.plus.look)],"look")
+			option("Auto-start next story     /     "+toggle(s.plus.auto),"auto")
 			option("Sun shadows     /     "+("On" if s.shadows else "Off"),"shadows")
 			option("Relaxed needs     /     "+("On" if s.assist else "Off"),"assist")
-			paragraph("Relaxed needs keeps hunger, thirst and energy above the danger zone. Turn off shadows to reduce graphics load.")
+			paragraph("Relaxed needs protects food, water and energy. Switch off shadows on slower devices. Auto-start links side stories after you finish the first one.")
+			option("Controls and help","guide")
 		"phone":
 			frame("Phone","Level %d    /    %d XP    /    %d shifts    /    %d birds" % [PlayerStats.level,PlayerStats.total_xp,s.shifts,s.birds.size()])
-			paragraph(life.goal_text()+"\n"+(jobs_hint() if s.job != "" else "Take paid work at Dispatch or explore at your own pace."))
+			label(Vector2(left+32,cursor+21),life.goal_text(),20,GOLD,574)
+			cursor += 40
+			pair("Stories","stories","Shop & pets","store")
+			pair("Character","edit","Skills & property","profile")
 			option("Island map","map",true)
 			option("Messages  •  %d" % PhoneSystem.notifications.size(),"messages")
-			option("Property and skills","profile")
-			option("Field journal","journal")
+			pair("Field journal","journal","Settings","settings")
 			if s.job != "":
 				option("Cancel shift  •  no pay","cancel")
 			option("Clear pin" if s.pin != "" else "Show objective","unpin")
@@ -320,8 +335,8 @@ func _dialog() -> void:
 				if message_index > 0:
 					option("Newer","newer")
 		"profile":
-			frame("Local profile","Wallet $%d    /    Bank $%d" % [MoneySystem.cash,MoneySystem.bank_balance])
-			paragraph("Garage • %s\nFlat • %s\nBusiness • %s" % ["Compact EV" if s.car else "Empty",("Furnished" if s.furniture else "Owned") if s.house else "Available","Pier café" if s.cafe else "Available"])
+			frame(GameManager.player_data.name+"  /  Profile","Wallet $%d    /    Bank $%d" % [MoneySystem.cash,MoneySystem.bank_balance])
+			paragraph("Garage • %s\nFlat • %s\nBusiness • %s" % [("Voyager EV" if s.plus.wagon else "Compact EV") if s.car else "Empty",("Furnished" if s.furniture else "Owned") if s.house else "Available","Pier café" if s.cafe else "Available"])
 			for skill in ["driving","fitness","charisma","intelligence","crafting","cooking"]:
 				label(Vector2(left+32,cursor+18),"%s   /   Level %d   /   %d XP" % [skill.capitalize(),PlayerStats.skills[skill],PlayerStats.skill_xp[skill]],20)
 				cursor += 37
@@ -359,6 +374,7 @@ func _dialog() -> void:
 			option("Save and return to title","title")
 		"site":
 			_site(place)
+		_: _extra_page()
 
 func jobs_hint() -> String:
 	return life.jobs[life.state.job].description
@@ -406,6 +422,7 @@ func _site(place: String) -> void:
 				option("Put car away" if s.driving else "Call car","ride",true)
 				option("Charge battery   /   Free","act/charge")
 				option("Change paint   /   $15","act/paint")
+				option("Touring EV & accessories","store")
 			else:
 				option("Buy compact EV   /   $350","act/buy",true)
 			paragraph("Use V or the car button anywhere. Move with your usual controls. Call the car again to park it.")
@@ -414,6 +431,8 @@ func _site(place: String) -> void:
 				option("Buy Garden flat   /   $850","act/buy")
 			elif not s.furniture:
 				option("Install kitchen   /   $120","act/furnish")
+			if s.house:
+				option("Home accessories","store")
 			option("Sleep 8 hours   /   "+("Free" if s.house else "$20"),"act/sleep")
 		"cafe":
 			option("Eat lunch   /   $12","act/meal")
@@ -433,4 +452,121 @@ func _site(place: String) -> void:
 				paragraph("Connected. Visit the air terminal for the next crossing.")
 		"park":
 			option("Watch birds for one hour","act/observe",true)
+			option("Adopt a companion","store")
 			option("View field journal","journal")
+
+func toggle(on: bool) -> String:
+	return "On" if on else "Off"
+
+func pair(a: String, first: String, b: String, second: String, hot_a:=false, hot_b:=false) -> void:
+	button(Rect2(left+32,cursor,282,54),a,first,hot_a)
+	button(Rect2(left+326,cursor,282,54),b,second,hot_b)
+	cursor += 62
+
+func _extra_page() -> void:
+	var e: Dictionary = life.state.plus
+	var d: Dictionary = game.draft
+	var sku: String = game.sku
+	match page:
+		"studio":
+			frame("Character studio","Tap to cycle a style. Back discards your edits.")
+			pair("Male","gender/male","Female","gender/female",not d.female,d.female)
+			pair("Name  •  "+game.alias_text,"rename","Match a selfie","photo")
+			pair("Skin  /  %d of 7" % [d.skin+1],"style/skin","Hair  /  %d of 5" % [d.hair+1],"style/hair")
+			pair("Outfit  /  "+IslandExtras.DYES[int(d.dye)],"style/dye","Height  /  "+["Short","Medium","Tall"][int(d.height)],"style/height")
+			pair("Rotate","turn","Full length" if game.world.close_up else "Closer look","zoom")
+			cursor += 13
+			label(Vector2(left+32,cursor+20),("Free name changes left  •  %d of 2" % [2-e.changes]) if game.in_game else "Choose a name now. You can change it twice for free.",18,SOFT,572)
+			cursor += 43
+			option("Save character" if game.in_game else "Begin journey","begin",true)
+		"rename","receipt":
+			var rename := page=="rename"
+			frame("Choose a name" if rename else "Signed receipt","2–18 characters. No phone numbers or private details." if rename else "Paste the code provided after merchant verification.")
+			cursor += 98
+			option("Use this name" if rename else "Check receipt","submit",true)
+			paragraph("Your first name is free. Saving a different name after starting uses one of two free changes. This limit belongs to this journey." if rename else "A screenshot, UPI reference or bank message cannot unlock an item. Keep the same journey until delivery.")
+		"photo":
+			frame("Match a selfie","Optional  /  Local processing  /  No upload")
+			paragraph("Choose a front-facing photo of yourself. Center your face, with hair near the top and your shirt at the bottom. Use daylight for the closest color match.")
+			paragraph("We match skin, hair and clothing colors to presets. You choose the model. Only your final style settings are stored. The game does not retain your picture.")
+			option("Choose JPG or PNG   /   Up to 8 MB","import",true)
+			option("Use manual controls","back")
+		"stories":
+			_story_page()
+		"store":
+			frame("Island shop","$%d game credits    /    Select an item for details" % MoneySystem.cash)
+			for key in IslandExtras.CATALOG:
+				var row: Array = IslandExtras.CATALOG[key]
+				var status := "$%d" % row[1]
+				if key in e.owned:
+					status = "Equipped" if IslandExtras.equipped(e,key) else "Owned"
+				option(row[0]+"     /     "+status,"inspect/"+key)
+			cursor += 13
+			option("Optional finishes   •   INR 5 and 10","premium")
+			label(Vector2(left+32,cursor+20),"All story chapters are free. Credits are earned in play.",18,SOFT,574)
+		"details":
+			var key: String = game.selected
+			var item: Array = IslandExtras.CATALOG[key]
+			frame(item[0],"$%d game credits available" % MoneySystem.cash)
+			paragraph({"fox":"An animated fox walks beside you and rests when you drive.","fawn":"A young deer follows you on foot. Take one companion at a time.","garden":"Add a pair of flowering planters at your Garden flat. You need to own the flat.","wagon":"An electric estate car with roof rails. Buy the compact EV at Motor works first. Both cars share a battery and paint.","outfit":"Switch to a trail jacket or a tee with jeans, alternate hair and shoes. Change the color in Character studio."}[key])
+			var action := "Buy and equip   /   $%d credits" % item[1]
+			if key in e.owned:
+				action = "Store for later" if IslandExtras.equipped(e,key) else "Equip free"
+			option(action,"equip",true)
+			option("Return to shop","back")
+		"premium":
+			frame("Studio finishes","Optional real-money cosmetics   /   INR")
+			paragraph("Try a finish on your 3D character for free. These colors have no effect on rewards, skills or access to the story.")
+			for key in IslandCheckout.PRICES:
+				option("%s    /    %s" % [IslandCheckout.TITLES[key],"Owned" if e.receipts.has(key) else "Rs %d" % (IslandCheckout.PRICES[key]/100)],"sample/"+key)
+			paragraph("UPI is available for this merchant build. Receipts are delivered after manual review." if IslandCheckout.enabled() else "Preview only in this build. Payments are off. Do not send money.")
+		"try":
+			frame(IslandCheckout.TITLES[sku],"Studio preview   /   Rs %d" % (IslandCheckout.PRICES[sku]/100))
+			pair("Rotate","turn","Zoom","zoom")
+			if e.receipts.has(sku):
+				option("Remove finish" if e.premium==sku else "Apply finish","apply",true)
+			elif IslandCheckout.enabled():
+				option("Review order","checkout",true)
+				option("Redeem signed receipt","receipt")
+			else:
+				paragraph("Preview only. Real-money purchases are disabled. You can change your regular clothes and colors using game credits or the free studio.")
+			option("Return to collection","back")
+		"payment_help":
+			frame("Payment pending","Avoid paying twice.")
+			paragraph("If money left your bank, leave the order pending and contact "+IslandCheckout.CONTACT+" with your reference. Only clear it after the bank confirms failure or cancellation.")
+			option("Keep pending","back",true)
+			option("Bank confirmed no charge • Clear pending","clear_pending")
+		"payment":
+			frame("Review UPI order",IslandCheckout.TITLES[sku]+"   /   Rs %d" % (IslandCheckout.PRICES[sku]/100))
+			paragraph("Pay LumineerCo at "+IslandCheckout.VPA+". Check the bank name in your UPI app. One journey only. Replacing this journey or deleting game data loses access.")
+			paragraph("Send the order reference and bank transaction ID to "+IslandCheckout.CONTACT+" for manual verification and receipt delivery. Never share a PIN or OTP.")
+			option("Copy   /   "+IslandCheckout.order_id(GameManager.player_data.player_id,sku),"copy")
+			if e.order=="":
+				option("Open UPI app","pay",true)
+			else:
+				option("Pending   •   "+IslandCheckout.TITLES[e.order]+"   /   Get help","payment_help")
+			option("Redeem signed receipt","receipt")
+
+func _story_page() -> void:
+	var e: Dictionary = life.state.plus
+	var story := IslandTales.offer(life)
+	var card: Array = story.card
+	frame(story.title,"%s   /   %s   /   %d stories finished" % [story.npc,life.region.name,e.completed])
+	paragraph(story.line)
+	var here: bool = life.closest()==story.goal
+	label(Vector2(left+32,cursor+19),"Stop %d of 3    •    %s" % [e.stage+1,life.title(story.goal)],21,GOLD,562)
+	cursor += 39
+	if life.state.job!="":
+		paragraph("Your shift has priority. Finish or cancel it to follow this story.")
+	elif not e.active:
+		option("Start story","accept",true)
+	elif not here:
+		option("Track this stop","unpin",true)
+	elif e.stage==0:
+		option(card[3][0]+"   •   Charisma","scene/0",true)
+		option(card[4][0]+"   •   Crafting","scene/1")
+	else:
+		option("File story   /   +$%d" % story.pay if e.stage==2 else "Help "+story.npc,"scene/2",true)
+	if here and e.active and life.state.job=="":
+		option("Other actions at "+life.title(story.goal),"venue")
+	pair("Skip story","skip","Auto-next  /  "+toggle(e.auto),"auto")

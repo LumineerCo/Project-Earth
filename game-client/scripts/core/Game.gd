@@ -26,6 +26,13 @@ var jump_time := 0.0
 var tone := AudioStreamPlayer.new()
 var chime := AudioStreamWAV.new()
 var brake := 0.0
+var draft := {}
+var alias_text := ""
+var editor := LineEdit.new()
+var picker: FileDialog
+var photo_callback: JavaScriptObject
+var sku := ""
+var selected := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,11 +43,17 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(ui)
 	ui.setup(self,life)
+	ui.add_child(editor)
+	editor.visible = false
+	editor.add_theme_font_size_override("font_size",27)
+	editor.text_submitted.connect(func(_value: String): _submit())
+	# Resolve stamina use before PlayerStats regenerates it, for all input types.
+	process_priority = -1
 	add_child(tone)
 	_make_sound()
 	_show_title()
 	# Automated journeys use the same scene and callbacks as normal play.
-	if OS.is_debug_build() and "--journey-test" in OS.get_cmdline_user_args():
+	if OS.has_feature("editor") and "--journey-test" in OS.get_cmdline_user_args():
 		var test: Node = load("res://tests/Journey.gd").new()
 		add_child(test)
 		test.call_deferred("run",self)
@@ -79,6 +92,7 @@ func _rebuild() -> void:
 		life.state.driving = false
 	WorldInspector.set_player(world.avatar)
 	jump_time = 0
+	brake = 0
 	running = false
 	autosave = 0
 	world.advance(0,Vector2.ZERO,0)
@@ -90,6 +104,8 @@ func _start(resume: bool) -> void:
 			return
 	else:
 		life.begin()
+		GameManager.player_data.name = alias_text
+		life.state.plus = draft.duplicate(true)
 	in_game = true
 	_rebuild()
 	_close()
@@ -100,7 +116,30 @@ func _start(resume: bool) -> void:
 		_save()
 
 func _page(next: String) -> void:
+	if not is_instance_valid(world):
+		return
+	if next not in ["studio","photo","rename","try"] and world.studio and world.studio.visible:
+		world.leave_studio()
+	if editor.visible:
+		editor.release_focus()
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+			DisplayServer.virtual_keyboard_hide()
+		editor.hide()
+	if next in ["rename","receipt"]:
+		editor.max_length = 18 if next=="rename" else 344
+		editor.placeholder_text = "Character name" if next=="rename" else "Paste signed receipt"
+		editor.text = alias_text if next=="rename" else ""
+		editor.position = ui.size*0.5+Vector2(-280,-181)
+		editor.size = Vector2(560,64)
+		editor.show()
+		editor.grab_focus()
+		editor.select_all()
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+			DisplayServer.virtual_keyboard_show(editor.text,editor.get_global_rect(),DisplayServer.KEYBOARD_TYPE_DEFAULT,editor.max_length,0,editor.text.length())
+	if next in ["studio","try"]:
+		world.present(draft)
 	ui.page = next
+	PlayerStats.sprinting = false
 	ui.hits.clear()
 	ui.focus = -1
 	ui.stick = Vector2.ZERO
@@ -144,7 +183,10 @@ func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_back()
+		if picker and picker.visible:
+			picker.hide()
+		else:
+			_back()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if not in_game or _save():
 			get_tree().quit()
@@ -156,6 +198,10 @@ func _notification(what: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_node_ready() or not world or DebugConsole.is_open():
+		return
+	if picker and picker.visible:
+		return
+	if editor.visible and event is InputEventKey and editor.has_focus() and event.keycode!=KEY_ESCAPE:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_key(event.keycode)
@@ -188,7 +234,7 @@ func _input(event: InputEvent) -> void:
 
 func _pan(delta: Vector2) -> void:
 	drag_length += delta.length()
-	world.orbit(delta)
+	world.orbit(delta*float([0.55,1.0,1.6][int(life.state.plus.look)]))
 
 func _key(key: Key) -> void:
 	if key == KEY_ESCAPE:
@@ -246,7 +292,9 @@ func _stick(p: Vector2) -> void:
 	ui.stick = ((p-Vector2(137,ui.size.y-135))/68).limit_length()
 
 func _use() -> void:
-	if life.closest() != "":
+	if life.state.plus.active and life.state.job=="" and life.closest()==life.objective():
+		_push("stories")
+	elif life.closest() != "":
 		_push("site")
 	elif world.near_person() != "":
 		_report(life.talk(world.near_person()))
@@ -264,6 +312,10 @@ func _report(msg: String, close := true) -> void:
 	_save()
 
 func choose(command: String) -> void:
+	# Invalidate touch targets until the current operation has been drawn.
+	ui.hits.clear()
+	ui.focus = -1
+	ui.queue_redraw()
 	var key := command.get_slice("/",0)
 	var arg := command.get_slice("/",1)
 	var s := life.state
@@ -278,7 +330,96 @@ func choose(command: String) -> void:
 		"confirm","guide","credits","license","pause","map","phone","bag","settings","profile","journal","messages":
 			ui.message_index = 0
 			_push(key)
-		"new": _start(false)
+		"new","edit":
+			draft = s.plus.duplicate(true)
+			alias_text = GameManager.player_data.name
+			world.turn = 0
+			world.close_up = false
+			_push("studio")
+		"rename":
+			if in_game and s.plus.changes>=2:
+				ui.say("Both free name changes have been used.")
+			else:
+				_push("rename")
+		"submit": _submit()
+		"begin":
+			if not in_game:
+				_start(false)
+			else:
+				if alias_text != GameManager.player_data.name:
+					if s.plus.changes>=2:
+						ui.say("No free changes left.")
+						return
+					draft.changes = s.plus.changes+1
+					GameManager.player_data.name = alias_text
+				s.plus = draft.duplicate(true)
+				world.replace_avatar()
+				_report("Style saved • %s" % alias_text)
+		"gender":
+			draft.female = arg=="female"
+			world.present(draft)
+		"style":
+			if arg in ["hair","skin","dye","height"]:
+				draft[arg] = (draft[arg]+1)%IslandExtras.LIMIT[arg]
+				if arg=="dye":
+					draft.premium = ""
+				world.present(draft)
+		"turn": world.turn += PI/3
+		"zoom": world.close_up = not world.close_up
+		"photo","stories","store","premium","receipt": _push(key)
+		"import": _pick_photo()
+		"assist_hints","auto":
+			var setting := "hints" if key=="assist_hints" else "auto"
+			s.plus[setting] = not s.plus[setting]
+			_save()
+		"look":
+			s.plus.look = (s.plus.look+1)%3
+			_save()
+		"accept":
+			s.plus.active = true
+			s.pin = ""
+			_report("Story tracked • "+life.title(life.objective()))
+		"skip":
+			IslandTales.next(life,false)
+			_report("A new local story is ready.",false)
+		"scene":
+			_report(IslandTales.act(life,int(arg)))
+		"venue": _page("site")
+		"inspect":
+			selected = arg
+			_push("details")
+		"equip":
+			var message := IslandExtras.shop(s,selected)
+			world.refresh_extras()
+			world.replace_avatar()
+			_back()
+			_report(message,false)
+		"sample":
+			sku = arg
+			draft = s.plus.duplicate(true)
+			draft.premium = sku
+			world.turn = 0.0
+			world.close_up = false
+			_push("try")
+		"apply":
+			if s.plus.receipts.has(sku) and IslandCheckout.verify(GameManager.player_data.player_id,sku,s.plus.receipts[sku]):
+				s.plus.premium = sku if s.plus.premium!=sku else ""
+				world.replace_avatar()
+				_report("Finish updated.")
+		"checkout":
+			if IslandCheckout.enabled() and sku in IslandCheckout.PRICES and not s.plus.receipts.has(sku):
+				_push("payment")
+		"pay": _pay()
+		"payment_help": _push(key)
+		"clear_pending":
+			if ui.page=="payment_help" and IslandCheckout.enabled():
+				s.plus.order = ""
+				_back()
+				_save()
+		"copy":
+			DisplayServer.clipboard_set(IslandCheckout.order_id(GameManager.player_data.player_id,sku))
+			ui.say("Order reference copied.")
+
 		"continue": _start(true)
 		"title":
 			if _save():
@@ -363,16 +504,20 @@ func _recover() -> void:
 func _process(delta: float) -> void:
 	if not world:
 		return
+	if ui.page in ["studio","try","photo","rename"]:
+		world.showcase(delta)
+		return
 	if ui.page=="title":
 		world.advance(delta,Vector2.ZERO,0)
 	if ui.page!="":
 		return
 	var state := life.state
-	var dt := minf(delta,0.1)
+	var dt := GameManager.simulation_step(delta)
+	PlayerStats.sprinting = false
 	var dir := Input.get_vector("move_left","move_right","move_forward","move_backward")
 	dir += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	var turn := float(Input.is_key_pressed(KEY_Q))-float(Input.is_key_pressed(KEY_F))
-	world.yaw += turn*dt*2.2
+	world.yaw += turn*dt*2.2*float([0.55,1.0,1.6][int(state.plus.look)])
 	dir = world.heading((dir+ui.stick).limit_length())
 	if state.assist:
 		for k in ["hunger","thirst","energy"]:
@@ -385,6 +530,7 @@ func _process(delta: float) -> void:
 			speed = 0
 	elif (running or Input.is_key_pressed(KEY_SHIFT)) and dir.length()>0.1 and PlayerStats.stats.stamina>1 and PlayerStats.stats.energy>10:
 		speed = WALK*1.65
+		PlayerStats.sprinting = true
 		PlayerStats.set_stat("stamina",PlayerStats.stats.stamina-dt*14)
 	elif PlayerStats.stats.stamina<=1:
 		running = false
@@ -401,3 +547,92 @@ func _process(delta: float) -> void:
 	autosave += delta
 	if autosave >= SAVE_INTERVAL:
 		_save()
+
+func _submit() -> void:
+	if ui.page=="rename":
+		var alias := IslandExtras.clean_name(editor.text)
+		if alias.is_empty():
+			ui.say("Use 2–18 letters or numbers. Spaces, dots, - and _ are OK.")
+			return
+		alias_text = alias
+		_back()
+	elif ui.page=="receipt":
+		var receipt := editor.text.strip_edges()
+		var p := GameManager.player_data
+		if not IslandCheckout.enabled() or not IslandCheckout.verify(p.player_id,sku,receipt):
+			ui.say("Receipt did not match. Check the item and player. Do not pay again.")
+			return
+		p.life.plus.receipts[sku] = receipt
+		p.life.plus.premium = sku
+		if p.life.plus.order==sku:
+			p.life.plus.order = ""
+		world.replace_avatar()
+		_report("Verified • "+IslandCheckout.TITLES[sku])
+
+func _pay() -> void:
+	var player := GameManager.player_data
+	var e: Dictionary = player.life.plus
+	if ui.page!="payment" or e.order!="" or e.receipts.has(sku):
+		return
+	var uri := IslandCheckout.intent(player.player_id,sku)
+	if uri.is_empty():
+		return
+	e.order = sku
+	if not _save():
+		e.order = ""
+		return
+	if OS.shell_open(uri)!=OK:
+		e.order = ""
+		_save()
+		ui.say("No payment app opened. You have not been charged by the game.")
+
+func _pick_photo() -> void:
+	if OS.has_feature("web"):
+		photo_callback = JavaScriptBridge.create_callback(_web_photo)
+		var window := JavaScriptBridge.get_interface("window")
+		window.projectEarthPhoto = photo_callback
+		JavaScriptBridge.eval("""
+		(() => {
+		  const input = document.createElement('input');
+		  input.type='file'; input.accept='image/png,image/jpeg';
+		  input.onchange=async () => {
+		    const photo=input.files[0];
+		    if (!photo || photo.size>8388608) { window.projectEarthPhoto(null); return; }
+		    window.projectEarthPhoto(new Uint8Array(await photo.arrayBuffer()));
+		  };
+		  input.click();
+		})();
+		""",true)
+		return
+	if not picker:
+		picker = FileDialog.new()
+		picker.access = FileDialog.ACCESS_FILESYSTEM
+		picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		picker.use_native_dialog = true
+		picker.filters = PackedStringArray(["*.jpg,*.jpeg,*.png ; Portraits ; image/jpeg,image/png"])
+		picker.file_selected.connect(_selected_photo)
+		add_child(picker)
+	picker.popup_centered_ratio(0.85)
+
+func _web_photo(args: Array) -> void:
+	if args.is_empty() or args[0]==null:
+		ui.say("Choose a JPG or PNG no larger than 8 MB.")
+		return
+	_use_photo(JavaScriptBridge.js_buffer_to_packed_byte_array(args[0]))
+
+func _selected_photo(path: String) -> void:
+	var f := FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()>8388608:
+		ui.say("Cannot read this file. Choose a JPG or PNG up to 8 MB.")
+		return
+	_use_photo(f.get_buffer(f.get_length()))
+
+func _use_photo(data: PackedByteArray) -> void:
+	if ui.page!="photo":
+		return
+	if not IslandExtras.match_photo(data,draft):
+		ui.say("Choose a clear JPG or PNG. Limit 8 MB, 16 MP and 6000 px per side.")
+		return
+	draft.premium = ""
+	_back()
+	ui.say("Colors matched. Adjust the preview before saving.")

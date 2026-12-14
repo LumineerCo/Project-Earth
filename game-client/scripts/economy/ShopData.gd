@@ -86,7 +86,7 @@ func has_item(item_id: String, quantity: int = 1) -> bool:
 ## Purchase item from shop (player buys). Returns total cost, or 0 if failed.
 func purchase_item(item_id: String, quantity: int = 1) -> float:
 	for item in inventory:
-		if quantity > 0 and item["item_id"] == item_id and item["stock"] >= quantity:
+		if quantity > 0 and get_item_price(item_id) > 0 and item["item_id"] == item_id and item["stock"] >= quantity:
 			item["stock"] -= quantity
 			var cost = item["price"] * price_modifier * quantity
 			money_reserve += cost
@@ -98,8 +98,8 @@ func sell_item(item_id: String, quantity: int = 1) -> float:
 	# Shops buy at 70% of market price
 	for item in inventory:
 		if item["item_id"] == item_id:
-			var payout = item["price"] * 0.7 * quantity
-			if quantity <= 0 or money_reserve < payout or item.stock + quantity > item.max_stock:
+			var payout := floori(get_item_price(item_id)*0.7)*quantity
+			if quantity <= 0 or payout <= 0 or money_reserve < payout or item.stock + quantity > item.max_stock:
 				return 0.0
 			item["stock"] = min(item["max_stock"], item["stock"] + quantity)
 			money_reserve -= payout
@@ -117,7 +117,7 @@ func process_economy_tick() -> void:
 		item["stock"] = max(0, int(item["stock"]) - int(demand))
 		# Adjust price based on scarcity
 		var base_price: float = item["base_price"]
-		var stock_ratio := float(item["stock"]) / float(item.get("max_stock", 50))
+		var stock_ratio := float(item["stock"]) / float(maxi(1,item.get("max_stock", 50)))
 		if stock_ratio < 0.2:
 			item["price"] = base_price * 1.3  # scarce = expensive
 		elif stock_ratio > 0.8:

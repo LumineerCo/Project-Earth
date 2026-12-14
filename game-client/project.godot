@@ -10,7 +10,7 @@ config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.06, 0.16, 0.21, 1)
 boot_splash/show_image=false
 config/description="The First Crossing • An offline life sim across four islands."
-config/version="0.2.0-alpha"
+config/version="0.3.0-alpha"
 run/main_scene="res://scenes/boot/Boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 

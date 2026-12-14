@@ -69,12 +69,13 @@ func bank_transfer(amount: int, recipient: String) -> bool:
 	_log_transaction("transfer", -amount, "Transfer to %s" % recipient)
 	return true
 
-func receive_bank_payment(amount: int, source: String) -> void:
-	if amount <= 0:
-		return
-	bank_balance = min(bank_balance + amount, MAX_BANK)
+func receive_bank_payment(amount: int, source: String) -> bool:
+	if amount <= 0 or amount > MAX_BANK - bank_balance or source.strip_edges().is_empty():
+		return false
+	bank_balance += amount
 	bank_changed.emit(bank_balance)
 	_log_transaction("income", amount, "Payment from %s" % source)
+	return true
 
 func _log_transaction(type: String, amount: int, description: String) -> void:
 	var entry := {

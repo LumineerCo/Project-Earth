@@ -1,12 +1,12 @@
 # Project Earth • 3D art credits
 
-**LumineerCo • The First Crossing • 0.2.0 • 13 December 2026**
+**LumineerCo • The First Crossing • 0.3.0 • 14 December 2026**
 
 Artwork in this build is bundled for offline use. The links below identify the sources of the assets. The licenses apply to the named contributions.
 
 ## Characters
 
-The clothed people in Courier.glb, Mira.glb and Local.glb were fitted from the [MakeHuman base mesh, targets and weights](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and the [MakeHuman CC0 system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). See the [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md) and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributions include Manuel Bastioni, Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community.
+The clothed people in Courier.glb, Mira.glb, Local.glb, Atlas.glb and Skye.glb were fitted from the [MakeHuman base mesh, targets and weights](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and the [MakeHuman CC0 system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). See the [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md) and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributions include Manuel Bastioni, Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community.
 
 The fitted adult characters combine the base, body targets, casual suits, shoes, hair, brows, low-poly eyes and skin materials. Clothing hides covered geometry. Exported meshes use a reduced 13-joint skeleton, fitted weights, resized textures and original procedural movement. The MakeHuman application is not distributed with the game.
 
@@ -36,4 +36,4 @@ The following scans are from [Poly Haven](https://polyhaven.com/license) under [
 
 ## Original work and engine
 
-The vehicle, gull, deer, ferry, sailing boats and tree geometry were built for Project Earth. The game also generates the buildings, shore, ridges, lighting, controls and notification sound. Godot Engine licenses and component notices are accessible from Credits. Desktop and web packages also contain Godot-Notices.txt.
+The Solstice and Voyager vehicles, gull, deer, ferry, sailing boats and tree geometry were built for Project Earth. The game also generates the buildings, shore, ridges, lighting, controls and notification sound. Godot Engine licenses and component notices are accessible from Credits. Desktop and web packages also contain Godot-Notices.txt.

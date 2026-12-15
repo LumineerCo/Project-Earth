@@ -4,7 +4,7 @@
 
 **[Download Project Earth for Android ARM64](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk)** · [Release notes and SHA-256](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha)
 
-This is a non-debuggable test build with a one-time signing certificate. It installs separately from Stories and Noida 0.4.0. Keep the earlier app if you want to keep its saves. No account or payment is needed. Only the APK is published as a player download.
+**Android ARM64 · minimum API 24 · 64.5 MiB.** The installer uses a one-time test certificate. It installs separately from Stories and Noida 0.4.0. Keep the earlier app if you want to keep its saves. No account or payment is needed. Only the APK is published as a player download.
 
 ![Electronic City street in the morning, rendered in the game](docs/noida/street.jpg)
 

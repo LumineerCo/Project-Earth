@@ -24,10 +24,24 @@ The original journey passed 1,454 checks. The first expansion reproduced 14 fail
 ## Release evidence and limits
 
 - Clean verification uses Godot 4.7.2, Python 3, OpenSSL and disposable save directories. The current reference result is 1,515 journey assertions with merchant fixtures, 114 loaded resources, 14 smaller engine checks and five Python merchant tests. Rendering adds capture checks. Counts measure specific assertions and do not certify a bug-free release.
-- A rendered 960 × 540 journey with screenshot capture passed 1,541 checks. After the final check the Mesa software renderer logged two unreleased GL textures of 349,524 bytes each at shutdown. A normal title launch and a rendered Noida-only run (406 checks) closed cleanly. Repeat the island and city transitions on a handset while monitoring memory. Long-session GPU use is still open for verification.
+- Both rendered campaigns finished successfully. The 960 × 540 run with capture passed 1,541 checks. The 512 × 288 run without capture passed 1,512. Both logged two GL texture errors after the final check. See A11 below.
 - A non-debuggable Android ARM64 build passed APK signature v2 and v3 verification, 16 KiB ZIP alignment checks and Android resource inspection. The public artifact is built and signed in GitHub Actions. Its SHA-256 and certificate fingerprint are listed on the release page.
 - Physical Android installation, performance under sustained load, sound, native image selection, soft keyboard behaviour and real weather service availability remain device checks. The local test signer is temporary. There is no account-level recovery or automatic migration between package IDs.
 - Offline save hashes detect damage. Someone controlling their own device can edit local progress. The build does not settle real payments or issue monetary rewards.
+
+### A11 · Open · Two GL textures at shutdown
+
+**Reproduction.** After import, run the following from the game-client folder in a graphical session using a disposable user profile. Read the entire log, including the lines after JOURNEY COMPLETE.
+
+```bash
+godot --audio-driver Dummy --resolution 512x288 --fixed-fps 60 --quit-after 500 -- --journey-test
+```
+
+**Observed.** With Godot 4.7.2 in compatibility mode on Mesa llvmpipe, shutdown reported two unreleased textures of 349,524 bytes each. A title launch and the Noida-only run (406 checks, add `--sector-only` after `--journey-test`) exited cleanly.
+
+**Isolation.** In an isolated test copy, enter Nova City, rebuild the same world seven times and sample RenderingServer after each pair of frames and the post-draw signal. All eight readings reported 114,088,703 bytes of textures, 144,791,411 bytes of video memory and 279 loaded resources. That short loop closed cleanly. It did not exercise every transition or establish the cause of the full-run warning.
+
+**Next check.** Capture a memory trace through island transfers, avatar edits and the return to Noida on an ARM64 device. Compare repeated cycles at the same camera position. Track retained resources back to their owner before changing their lifetime. If the working set keeps growing, pause wider rollout until a corrected build passes the same sequence. The warning remains open.
 
 ## Previously logged for 0.4.0
 

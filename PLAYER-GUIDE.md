@@ -8,7 +8,7 @@ Choose **Explore Noida** for Sector 63 or **Explore the islands** for the ferry 
 
 1. Open [the release page](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha) and choose [ProjectEarth-Noida-0.4.1-arm64.apk](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk). GitHub’s source archives are for developers.
 2. Keep Stories or Noida 0.4.0 installed to preserve that progress. This build uses a separate package and a one-time test certificate. It starts with empty slots. It cannot import data from an older app’s private storage.
-3. On an ARM64 Android device, open the downloaded file and review the installer’s prompts. If the device refuses to install it, keep the previous app. Do not disable device protections. This test build is not distributed through Google Play.
+3. On an ARM64 Android device with API 24 or later, open the downloaded file and review the installer’s prompts. If the device refuses to install it, keep the previous app. Do not disable device protections. This test build is not distributed through Google Play.
 4. Launch **Project Earth Noida 0.4.1** in landscape and choose **Explore Noida** or **Explore the islands**. The Internet permission is for optional weather. You can play offline.
 
 ## Create your player

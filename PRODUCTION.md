@@ -21,6 +21,31 @@ The Android player build is the only custom download. Documentation stays in Git
 | 76 | Publish | The Android workflow runs on the production branch when its release file changes. It refuses to overwrite an existing release tag. It validates the project, signs a single APK, records its hash and certificate fingerprint in release notes and checks that there is exactly one custom asset. |
 | 77 | Support | A failed build stops before publication. For a bad published build, withdraw it, preserve logs and issue a new version after QA. Never advise removing an earlier installation before saves have been protected. |
 
+### Published APK verification
+
+| Step | Check | Recorded result |
+|---|---|---|
+| 78 | Trace the release | [Validation](https://github.com/LumineerCo/Project-Earth/actions/runs/49448880413) and [Android packaging](https://github.com/LumineerCo/Project-Earth/actions/runs/49448880560) passed on [65a943e](https://github.com/LumineerCo/Project-Earth/commit/65a943ef54440f33b13ef68710f2d49c27a75a3c). The tag points to this commit. |
+| 79 | Retrieve [the published alpha](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha) | One uploaded asset, [ProjectEarth-Noida-0.4.1-arm64.apk](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk), exactly 67,616,268 bytes. The downloaded file agrees with the GitHub asset digest, the build log, the release notes and [SHA256SUMS](docs/SHA256SUMS). |
+| 80 | Check the binary independently | Android v2 and v3 signatures and 16 KiB ZIP alignment passed. The two ARM64 native libraries have 16 KiB aligned load segments. Android resource inspection returned minimum API 24, target API 36 and only the Internet permission. ZIP integrity and the embedded Noida data matched the tagged source. |
+| 81 | Update the player documentation | Link the published APK, player guide and open testing limits. Keep the tagged build unchanged. Preserve the old application and its local saves. |
+
+**SHA-256 of the published APK**
+
+`433df3cce22df5b3a4a03b37487e9c49474df9178739ec538d9f1ce654c424ce`
+
+**SHA-256 of the signing certificate**
+
+`ef8c08e2f87e2d27883585c3d27d91effcfb756802d90f69270e8e3e36c70eb4`
+
+To check the APK from a Linux or Termux shell, run the following from the folder containing the downloaded APK.
+
+```bash
+sha256sum ProjectEarth-Noida-0.4.1-arm64.apk
+```
+
+Compare all 64 characters with the published APK digest above. If they differ, discard that copy and download it again from the release page.
+
 ### Build from source
 
 Use Godot 4.7.2 with the matching Android release template installed, a JDK 21, Android SDK platform tools and build tools 36.0.0. Set **JAVA_HOME** and **ANDROID_HOME** to the corresponding directories. The Godot executable must be on the path or supplied in **GODOT**. From the checkout root on Linux run the following.
@@ -32,7 +57,7 @@ bash game-client/tools/build_android_alpha.sh "$PWD/out/ProjectEarth-Noida-0.4.1
 
 The script requires an unused output path. The alpha workflow generates a one-time PKCS12 signing key in a private temporary directory and removes it on exit. **This prevents a guaranteed in-place update with a later build.** A separately managed build can supply PE_KEYSTORE and PE_KEY_PASSWORD outside the repository. Use a dedicated persistent release signer and a migration plan before any long-term distribution. Never commit credentials. Build timestamps and signatures make independent rebuilds differ in their byte hashes.
 
-The tag’s release page records the public APK checksum. Versioned SHA256SUMS files under docs refer to earlier distributions. The in-game UPI previews are inactive. The offline save is local and the optional weather request is player-initiated. Public deployment still needs real handset testing, accessibility review and operations sign-off.
+The tag’s release page records the public APK checksum. Versioned SHA256SUMS files under docs refer to earlier distributions. The in-game UPI previews are inactive. The offline save is local and the optional weather request is player-initiated. A stable release still needs real handset testing, accessibility review and operations sign-off.
 
 ## 0.4.0 production history
 

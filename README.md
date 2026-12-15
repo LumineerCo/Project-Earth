@@ -1,16 +1,40 @@
-# Project Earth · The First Crossing
+# Project Earth · Noida
 
-**LumineerCo | Offline 3D alpha 0.3.0 | Godot 4.7.2 | 14 December 2026**
+**LumineerCo | Android alpha 0.4.1 | Godot 4.7.2 | 15 December 2026**
 
-![The player on a Nova City street beside Dispatch](docs/stories/play.jpg)
+**[Download Project Earth for Android ARM64](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk)** · [Release notes and SHA-256](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha)
+
+This is a non-debuggable test build with a one-time signing certificate. It installs separately from Stories and Noida 0.4.0. Keep the earlier app if you want to keep its saves. No account or payment is needed. Only the APK is published as a player download.
+
+![Electronic City street in the morning, rendered in the game](docs/noida/street.jpg)
+
+Begin a shift at Electronic City Metro in Noida. Deliver parts, fix a test bench, earn your first flat and help Asha reconnect a neighbourhood tech hub. Take an auto, drive an EV or walk. At the end of the seven-step campaign, keep running your business or follow a resident’s story.
+
+**Play** — choose **Explore Noida → Begin journey → Metro desk → Courier**. For a ride, open **Phone → Book auto**. For your main objective, open **Phone → City life**. On slower phones, try **Pause → Settings → Graphics → Eco**. You can play offline. Online weather requires a separate tap.
+
+[Player guide](PLAYER-GUIDE.md) · [Production record](PRODUCTION.md) · [Defects and fixes](BUGS-AND-SOLUTIONS.md) · [Credits](ART-CREDITS.md) · [Original plans](Plan%20Docs/Stages.md)
+
+| Character studio | Portrait preview |
+|---|---|
+| ![Male character in live studio](docs/noida/aman.jpg) | ![Female character with close-up enabled](docs/noida/kavya.jpg) |
+| **Street map** | **Inside the flat** |
+| ![Numbered stops in Sector 63](docs/noida/sector-map.jpg) | ![A walkable room after purchase](docs/noida/flat.jpg) |
+| **First shift** | **Tech hub** |
+| ![The starting controls](docs/noida/morning.jpg) | ![Buildings around the hub](docs/noida/hub.jpg) |
+
+These are game captures. Some show the camera with **View** enabled and time set for testing. The offline map contains 613 building outlines, 349 street and path sections, four rail fragments and four green areas in about 2.50 km². Streets and building data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [derived map](game-client/sector/noida.json) and [conversion code](game-client/tools/build_sector.py) are available here. Weather can optionally use [Open-Meteo](https://open-meteo.com/).
+
+The new default characters use 78-joint rigs. A selfie can suggest editable palette presets on the device. The game cannot reconstruct a person from a photo. A live 3D camera, procedural animation and textured surfaces give the scene depth. The buildings use estimated heights where needed. The interior, shops, transit and people are fictional. Trains move past the station. Only the auto and EV provide transport. This early district is unsuitable for navigation.
+
+## The First Crossing
+
+Choose **Explore the islands** or **Continue islands** for the original campaign with its own save.
 
 A storm cut the ferry route. Take a courier shift in Nova City, restore the signals in Harbor Bay and Summit Peak, and bring the first harvest home from Greenfield. After the crossing you can keep trading, earning and exploring.
 
-[Player guide](PLAYER-GUIDE.md) · [Production record](PRODUCTION.md) · [Asset credits](ART-CREDITS.md) · [Build fingerprints](docs/SHA256SUMS) · [Original plans](Plan%20Docs/Stages.md)
-
 ## Stories and characters
 
-Choose an avatar, rotate the live model and adjust skin, hair, height and outfit. An optional selfie matches preset colors locally. The phone opens six branching side stories, a shop, a journal and controls. Walk with a fox or fawn, drive the touring EV and decorate your flat using earned credits.
+Choose an avatar, rotate the live model and adjust skin, hair, height and outfit. An optional selfie matches preset colors locally. The phone opens six branching side stories in each campaign, a shop, a journal and controls. Walk with a fox or fawn, drive the touring EV and decorate your flat using earned credits.
 
 | Character studio | Branching stories |
 |---|---|
@@ -34,7 +58,7 @@ These are renders from the game. The camera test places the player at sample loc
 
 ## Play from source
 
-Open `game-client/project.godot` in Godot 4.7.2 and press **F5**. On touch devices use landscape. Pick a character, select **Begin journey**, tap **Dispatch** or press **E**, then choose **Courier**. Follow the gold arrow to the market. Press **M** for destinations, **P** for the phone and **Esc** to pause.
+Open `game-client/project.godot` in Godot 4.7.2 and press **F5**. On touch devices use landscape. Pick a character, select **Begin journey**, tap **Metro desk** in Noida or **Dispatch** on the islands, or press **E**, then choose **Courier**. Follow the gold arrow to the market. Press **M** for destinations, **P** for the phone and **Esc** to pause.
 
 On Linux run these commands from the repository root.
 
@@ -49,6 +73,6 @@ godot --path game-client
 bash game-client/tools/verify.sh
 ```
 
-This checks content, engine import, resource loading, camera input and a simulated campaign. The [production record](PRODUCTION.md) includes export instructions, platform limits and the recovery procedure. The Android test application has a new package ID and a separate save.
+This checks content, engine import, resource loading, camera input and a simulated campaign. The [production record](PRODUCTION.md) includes export instructions, platform limits and the recovery procedure. The Android package is co.lumineer.projectearth.noida. Noida and the islands use separate save slots.
 
-This alpha has four compact 3D districts and local single-player saves. Buildings use exterior geometry and service menus. The larger shared world, online co-op, mod workshop and commercial launch remain in planning.
+This alpha has a reconstructed district in Noida, four fictional islands and local single-player saves. Apart from the owned Noida flat, buildings use exterior geometry and service menus. The larger shared world, online co-op, mod workshop and commercial launch remain in planning.

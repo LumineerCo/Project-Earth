@@ -4,6 +4,10 @@
 extends RefCounted
 class_name IslandLife
 
+var district := Noida.new()
+var city: bool:
+	get: return state.has("sector")
+
 const FILE := "res://data/campaign/islands.json"
 const RADIUS := 4.2
 const MARKET := "grocery_old_town_01"
@@ -23,7 +27,7 @@ var jobs: Dictionary = {}
 var state: Dictionary:
 	get: return GameManager.player_data.life
 var region: Dictionary:
-	get: return data.regions[int(state.region)]
+	get: return Noida.REGION if city else data.regions[int(state.region)]
 var pos: Vector2:
 	get: return Vector2(state.x, state.z)
 	set(value):
@@ -34,11 +38,19 @@ func _init() -> void:
 	for row in data.jobs:
 		jobs[row.job_id] = JobData.from_dict(row)
 
-func begin() -> void:
+func begin(noida := false) -> void:
 	GameManager.start_new_game()
 	GameManager.player_data.life = INITIAL.duplicate(true)
 	state.visited.append(0)
-	PhoneSystem.add_notification("Mira • Nova City", region.opening)
+	if noida:
+		state.sector = Noida.DEFAULT.duplicate(true)
+		district.start(state.sector)
+		pos = Vector2(-576,1.2)
+		data.residents = Noida.LOCALS.duplicate()
+	else:
+		WorldTime.set_time_scale(120)
+		data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	PhoneSystem.add_notification("Asha • Sector 63" if city else "Mira • Nova City", region.opening)
 	InventorySystem.add_item(ItemDatabase.get_item("apple"), 2)
 	InventorySystem.add_item(ItemDatabase.get_item("water_bottle"), 2)
 
@@ -47,6 +59,8 @@ func point(key: String) -> Vector2:
 	return Vector2(pair[0], pair[1])
 
 func title(key: String) -> String:
+	if city:
+		return Noida.TITLES.get(key,"")
 	if key == "landmark":
 		return region.landmark
 	return data.places.get(key, "")
@@ -62,17 +76,26 @@ func closest() -> String:
 	return result
 
 func weather() -> String:
+	if city:
+		return district.weather(state.sector)
 	var index := (WorldTime.get_day() * 3 + WorldTime.get_hour() / 4 + int(state.region) + 3) % 5
 	return WEATHER[index]
 
 func season_name() -> String:
+	if city:
+		return Noida.SEASONS[Noida.season_id(state.sector,WorldTime.get_day())]
 	return SEASONS[(WorldTime.get_day() / 3) % 4]
+
+func story_running() -> bool:
+	return state.plus.active and not state.plus.get("paused",false)
 
 func objective() -> String:
 	if state.job != "":
 		return job_target()
-	if state.plus.active:
+	if story_running():
 		return IslandTales.offer(self).goal
+	if city:
+		return Noida.CHAPTERS[int(state.sector.chapter)][0]
 	if state.shifts == 0:
 		return "dispatch"
 	if not state.region in state.stamps:
@@ -86,8 +109,10 @@ func objective() -> String:
 func goal_text() -> String:
 	if state.job != "":
 		return "%s • %s" % [jobs[state.job].job_name, title(job_target())]
-	if state.plus.active:
+	if story_running():
 		return IslandTales.offer(self).title+"  •  "+str(state.plus.stage+1)+"/3"
+	if city:
+		return Noida.CHAPTERS[int(state.sector.chapter)][1]
 	if state.shifts == 0:
 		return "Meet %s • Take a shift" % region.host
 	if not state.region in state.stamps:
@@ -117,7 +142,7 @@ func job_target() -> String:
 	return job_stops()[int(state.step)]
 
 func pay(credits: int, skill: String) -> bool:
-	if not MoneySystem.add_cash(credits):
+	if not (Noida.reward(state.sector,credits) if city else MoneySystem.add_cash(credits)):
 		return false
 	PlayerStats.add_xp(credits)
 	PlayerStats.add_skill_xp(skill, 60)
@@ -125,9 +150,9 @@ func pay(credits: int, skill: String) -> bool:
 
 func start_shift(code: String) -> String:
 	if closest() != "dispatch" or state.job != "" or not jobs.has(code):
-		return "Visit Dispatch with no active shift."
+		return "Visit "+title("dispatch")+" with no active shift."
 	if code == "taxi" and not state.car:
-		return "Buy a car at Motor works first."
+		return "Buy a car at "+title("garage")+" first."
 	state.job = code
 	state.pin = ""
 	state.step = 0
@@ -150,6 +175,9 @@ func finish_stop() -> String:
 	state.job = ""
 	state.step = 0
 	state.pin = ""
+	if city:
+		district.update(self)
+		return "Shift complete. $%d gross • %s XP +60" % [reward,job.required_skill]
 	return "Shift complete. +$%d • %s XP +60" % [reward, job.required_skill]
 
 func crop_seconds() -> int:
@@ -187,12 +215,14 @@ func sail() -> String:
 	return "The first ferry sails at dawn. Crew bonus +$600."
 
 func travel(index: int) -> String:
+	if city:
+		return "Use your phone to book a local ride."
 	if closest() != "terminal" or index == state.region or index < 0 or index >= data.regions.size():
 		return "Choose a different destination at the terminal."
 	if state.job != "":
 		return "Finish your shift or cancel it on the phone."
 	if state.plus.active:
-		return "Finish or skip your phone story before flying."
+		return "Finish or skip your local story before flying, even if paused."
 	# The free crew route prevents a player being stranded without cash.
 	state.region = index
 	state.driving = false
@@ -205,13 +235,24 @@ func travel(index: int) -> String:
 	PhoneSystem.add_notification(region.host + " • " + region.name, region.opening)
 	return "Welcome to " + region.name
 
+func park_car() -> bool:
+	state.driving = false
+	if state.job=="taxi" and state.step>0:
+		state.step = 0
+		state.pin = ""
+		PhoneSystem.add_notification("Taxi","Ride interrupted. Return to "+title("terminal")+" for pickup.")
+		return true
+	return false
+
 func ride() -> String:
 	if not state.car:
-		return "Buy your first car at Motor works."
+		return "Buy a car at "+title("garage")+"."
 	if not state.driving and state.fuel <= 0:
-		return "Walk to Motor works for a free recharge."
-	state.driving = not state.driving
-	return "Drive with the movement controls." if state.driving else "Car stored in your garage."
+		return "Visit "+title("garage")+" for a free recharge."
+	if state.driving:
+		return "Pickup reset. Drive back to "+title("terminal")+"." if park_car() else "Car stored in your garage."
+	state.driving = true
+	return "Drive with the movement controls."
 
 const NEIGHBORS := [
 	"Try the night shift. The pier lamps look like stars from the curb.",
@@ -236,11 +277,13 @@ func talk(name: String) -> String:
 	state.friends[key] = friend
 	PlayerStats.add_skill_xp("charisma", 30)
 	MemoryEventBus.record_simple(MemoryEventType.CONVERSATION, "player", key)
+	if city and name!=region.host:
+		return district.greeting(self,name)
 	if name==region.host:
 		return "%s • %s" % [name,region.opening if friend.visits==1 else region.again]
 	if friend.visits%3==0 and InventorySystem.add_item(ItemDatabase.get_item("apple"),1)==0:
 		return "%s • Good to see you again, %s. Here’s an apple for the road." % [name,GameManager.player_data.name]
-	if state.plus.active and IslandTales.offer(self).npc==name:
+	if story_running() and IslandTales.offer(self).npc==name:
 		return name+" • "+IslandTales.offer(self).line
 	var hint: int = (data.residents.find(name)+int(friend.visits)-1)%NEIGHBORS.size()
 	return "%s • %s" % [name,NEIGHBORS[hint]]
@@ -251,7 +294,7 @@ func rest(hours: int) -> void:
 		PlayerStats.set_stat(stat, PlayerStats.max_stats[stat])
 
 func interact(place: String, action: String) -> String:
-	if place.is_empty() or closest() != place:
+	if place.is_empty() or closest() != place or (city and action in ["restore","sail"]):
 		return "Move closer first."
 	match [place, action]:
 		["garage","buy"]:
@@ -269,13 +312,13 @@ func interact(place: String, action: String) -> String:
 		["home","buy"]:
 			if not state.house and MoneySystem.spend_cash(850):
 				state.house = true
-				return "You own a Garden flat. Sleep here for free."
+				return "You own the flat. Sleep here for free."
 		["home","furnish"]:
 			if state.house and not state.furniture and MoneySystem.spend_cash(120):
 				state.furniture = true
 				return "Kitchen installed. Breakfast included with every rest."
 		["home","sleep"]:
-			if state.house or MoneySystem.spend_cash(20):
+			if state.house or (Noida.essential(state.sector,20) if city else MoneySystem.spend_cash(20)):
 				rest(8)
 				if state.furniture:
 					PlayerStats.set_stat("thirst", 100)
@@ -294,7 +337,7 @@ func interact(place: String, action: String) -> String:
 				return "Today's takings • +$120"
 			return "Work a new shift and wait until the next day. Check wallet space."
 		["cafe","meal"]:
-			if MoneySystem.spend_cash(12):
+			if (Noida.essential(state.sector,12) if city else MoneySystem.spend_cash(12)):
 				PlayerStats.set_stat("thirst", 100)
 				PlayerStats.set_stat("hunger", 100)
 				return "Lunch served • hunger and thirst restored."
@@ -316,7 +359,7 @@ func interact(place: String, action: String) -> String:
 				state.birds.append(bird)
 				PlayerStats.add_xp(40)
 			WorldTime.game_time_seconds += 3600
-			return "%s spotted • %d/20 in your field journal." % [bird, state.birds.size()]
+			return "%s spotted • %d/%d in your field journal." % [bird, state.birds.size(),5 if city else 20]
 		["landmark","restore"]:
 			return stamp()
 		["dispatch","sail"]:

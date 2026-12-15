@@ -1,6 +1,8 @@
 ## Mesh instances share their geometry. Only clothing and paint overrides differ.
 extends RefCounted
 
+const AMAN = preload("res://art/Aman.glb")
+const KAVYA = preload("res://art/Kavya.glb")
 const HERO = preload("res://art/Courier.glb")
 const LOCAL = preload("res://art/Local.glb")
 const HOST = preload("res://art/Mira.glb")
@@ -14,10 +16,15 @@ const COLORS := ["#ffffff","#d5d9c3","#bdc6e3","#ecb797","#9dc5c9","#dc9999"]
 
 static func person(parent: Node, index: int, style: Dictionary = {}) -> Node3D:
 	var scene: PackedScene
+	var city: bool = parent.get_meta("city",false)
 	if index==-1:
 		scene = (SKYE if style.outfit else HOST) if style.female else (TRAIL if style.outfit else HERO)
+		if city and not style.outfit:
+			scene = KAVYA if style.female else AMAN
 	else:
 		scene = [HOST,LOCAL,SKYE,TRAIL,HOST,HERO,SKYE,LOCAL,HOST][index%9]
+		if city and index in [0,1,2,5]:
+			scene = KAVYA if index%2==0 else AMAN
 	var node: Node3D = scene.instantiate()
 	var rig: Skeleton3D = node.get_node("Skeleton3D")
 	var suit: MeshInstance3D = rig.get_node("Walker")
@@ -47,7 +54,11 @@ static func person(parent: Node, index: int, style: Dictionary = {}) -> Node3D:
 				mat.metallic = 0.19
 		elif i==5:
 			mat.albedo_color = Color(IslandExtras.TONES[skin])
-			mat.roughness = 0.65
+			mat.roughness = 0.58
+			mat.metallic_specular = 0.29
+			mat.rim_enabled = true
+			mat.rim = 0.17
+			mat.rim_tint = 0.72
 		else:
 			mat.albedo_color = Color(IslandExtras.HAIR[hair]).darkened(0.23 if i==3 else 0.0)
 			mat.roughness = 0.49
@@ -60,8 +71,24 @@ static func person(parent: Node, index: int, style: Dictionary = {}) -> Node3D:
 static func bend(rig: Skeleton3D, bone: String, x: float, y: float, z: float) -> void:
 	rig.set_bone_pose_rotation(rig.find_bone(bone),Quaternion.from_euler(Vector3(x,y,z)))
 
-static func pose(node: Node3D, clock: float, stride: float, air: float) -> void:
+static func pose(node: Node3D, clock: float, stride: float, air: float, elapsed := 0.0, emotion := 0.0, fatigue := 0.0) -> void:
 	var rig: Skeleton3D = node.get_node("Skeleton3D")
+	if rig.get_bone_count()>=78:
+		var t := elapsed+int(node.get_instance_id()%11)*0.37
+		var breath := sin(t*(1.57+fatigue*3.0))*(0.008+fatigue*0.026)
+		var blink := smoothstep(0.0,0.075,0.087-absf(fmod(t,3.71)-1.28))
+		bend(rig,"Chest",breath+stride*0.048,0.06*sin(clock)*stride,0.013*sin(t*0.63))
+		bend(rig,"Neck",-breath+0.055*fatigue,0.044*sin(1.31*t),0)
+		bend(rig,"Jaw",maxf(0,emotion)*0.045*absf(sin(6.1*t)),0,0)
+		for side in ["L","R"]:
+			var sign_side := 1.0 if side=="L" else -1.0
+			bend(rig,"Eye"+side,0.02*cos(t*1.24),0.044*sin(t*1.8),0)
+			bend(rig,"UpperLid"+side,blink*0.39,0,0)
+			bend(rig,"LowerLid"+side,-blink*0.22,0,0)
+			bend(rig,"Brow"+side,0,0,-emotion*sign_side*0.07)
+			bend(rig,"Wrist"+side,0.07*sin(clock)*stride,0.064*sign_side,0)
+			for digit in range(2,6):
+				bend(rig,"Digit%d2%s" % [digit,side],(0.10+stride*0.16),0,0)
 	var phase := sin(clock)
 	var lift := minf(air,1)
 	var idle := (1-stride)*(1-lift)

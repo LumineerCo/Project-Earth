@@ -59,6 +59,9 @@ var _label: RichTextLabel = null
 ## ──────────────────────────────────────────────
 
 func _ready() -> void:
+	if not OS.has_feature("editor"):
+		process_mode = PROCESS_MODE_DISABLED
+		return
 	layer = 99  # Just below DebugConsole (100), above HUD (10)
 	_build_ui()
 	_root.visible = _visible

@@ -35,6 +35,9 @@ var _label: RichTextLabel
 ## ──────────────────────────────────────────────
 
 func _ready() -> void:
+	if not OS.has_feature("editor"):
+		process_mode = PROCESS_MODE_DISABLED
+		return
 	layer = 98
 	_build_ui()
 	_root.visible = _visible

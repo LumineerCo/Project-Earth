@@ -1,25 +1,44 @@
-# Project Earth • The First Crossing
+# Project Earth • Noida and The First Crossing
 
-**LumineerCo | Offline single-player alpha 0.3.0**
+**LumineerCo | Android alpha 0.4.1 | 15 December 2026**
 
-A storm closed the ferry route. Get the four islands working together again, then decide how you want to live there. You start with $500, two apples and two bottles of water. Prices marked $ use game credits. Optional cosmetic previews show Indian rupee prices. **Real payments are disabled here. Do not send money.**
+Choose **Explore Noida** for Sector 63 or **Explore the islands** for the ferry adventure. Each world has its own character, wallet and save. You start with $500, two apples and two bottles of water. All $ amounts are fictional credits. The ₹5 and ₹10 finishes are previews. **Payments and cash withdrawals are disabled. Do not send money.**
 
 ## Start playing
 
-| Package | Start here |
-|---|---|
-| Android ARM64 test build | Install the APK on a compatible device and open **Project Earth Stories** in landscape. It installs separately from both earlier Android test apps and starts with its own save. You can keep your old versions. It is debug-signed for testing. No account is required. If Android blocks installation, use the web build or Godot source. |
-| Windows x64 | Extract the whole ZIP to a new folder. Run ProjectEarth.exe. The alpha has no publisher signature. |
-| Linux x64 | Extract the ZIP. Open a terminal in that directory and run `chmod +x ProjectEarth.x86_64 && ./ProjectEarth.x86_64`. |
-| Web | Extract all files together. Serve the folder over HTTP. On Android with Termux, run `pkg install python`, then from the extracted folder run `python -m http.server 8080 --bind 127.0.0.1`. Open [the local game](http://127.0.0.1:8080/) in a WebGL 2 browser. Keep the server running while playing. |
+1. Open [the release page](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha) and choose [ProjectEarth-Noida-0.4.1-arm64.apk](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk). GitHub’s source archives are for developers.
+2. Keep Stories or Noida 0.4.0 installed to preserve that progress. This build uses a separate package and a one-time test certificate. It starts with empty slots. It cannot import data from an older app’s private storage.
+3. On an ARM64 Android device, open the downloaded file and review the installer’s prompts. If the device refuses to install it, keep the previous app. Do not disable device protections. This test build is not distributed through Google Play.
+4. Launch **Project Earth Noida 0.4.1** in landscape and choose **Explore Noida** or **Explore the islands**. The Internet permission is for optional weather. You can play offline.
 
 ## Create your player
 
-1. Select **Start your journey**. For an existing save, select **Continue** to keep it. **New journey** replaces your current progress when you begin.
+1. Choose a world. **Continue** keeps that world’s save. **New game** lets you pick one to replace. Replacement happens when you begin.
 2. Choose **Male** or **Female**. Tap a style to cycle through choices. Check your character from all sides with **Rotate** and **Closer look**.
 3. Tap **Name** and use 2–18 characters. Your initial choice is free. In a running game, open **Phone → Character** to edit your name. Saving a different name uses one of two free changes for this journey. Editing the same name or backing out costs nothing. After both changes, only the name locks.
 4. **Match a selfie** is optional. Use an upright, front-facing JPG or PNG of yourself with your face centered, hair near the top and clothing below. Photo limits are 8 MiB, 16 million pixels, 6,000 pixels on either axis and a minimum of 64 pixels per side. Export a smaller copy if needed. The game samples colors locally, chooses skin, hair and fabric presets and discards the photo. It does not reconstruct your face or choose a gender. Adjust the results yourself. If a picker or keyboard is unavailable on your device, you can still choose the presets and keep the default name.
 5. Press **Begin journey**. Later edits use **Save character**. **Back** discards the preview.
+
+## Your first ten minutes in Noida
+
+You appear beside Electronic City. The gold action at the bottom right works within about four metres of a mint ring. On a keyboard press **E**. Move the left stick and drag the street with your right thumb. On a computer use **WASD** and drag with the mouse.
+
+1. Choose **Metro desk → Courier**. Walk toward the gold arrow. At **Parts market** use **Complete stop**. An alternative is **Phone → Book auto → Parts market**. Tap the action and then confirm the stop in the menu.
+2. At **EV workshop → Test repair bench**, repeat the four numbers shown. A wrong switch clears the entry. The first successful test earns $175 before any aid repayment.
+3. Take another shift at the Metro desk. Your second courier delivery goes to the **Health centre**. Save $850, then visit the **PG flat** and buy it. Enter to look around, rest or add the kitchen. Use **Exit flat** to return. Loading a save from inside places you at your street door.
+4. At **Green belt**, spend one game hour watching birds.
+5. Pick **Phone → Stories**, start an offer and complete all three stops. The choice changes where you go next. If another story is tracking, select **Pause story** to return to the main route. **Resume story** keeps the chosen branch.
+6. Activate the **Tech hub**. Return to **Electronic City** and meet Asha to receive the crew award. Keep your flat, job skills and money in free roam.
+
+**Getting around.** The small map covers the nearest 90 metres. Open the full map for ten numbered stops. Gold marks the target. The arrow gives direction, so use streets around buildings. Booking an auto takes ten game minutes and costs $5. Returning to **Metro desk** is free. A booking parks your EV and clears pins. You must drive taxi passengers yourself. Trains are scenery. The map is for gameplay only.
+
+**City life.** Open **Phone → City life** for the main chapter, contacts, goals and aid. With under $20 in cash, an empty bank and no outstanding aid, you can request 40 restricted credits. Meals, lodging and rides spend these first. Up to half of each eligible reward repays only the used amount. An owned café can also collect daily chai orders worth $54 after service cost, once per game day. The separate $120 shift payout still requires work.
+
+**Weather and clock.** New Noida games start at the device’s current India time. Time runs at one second per second during play. Menus and closed sessions pause the clock. Travel, rest and observation advance it. Months last 15 game days and each season lasts 45. Heat tires sprinters faster, rain reduces EV speed and mist shortens the view. Try the four weather overrides from **City life → Weather**. The optional refresh makes one online request to [Open-Meteo](https://open-meteo.com/) for Noida. It exposes your IP address to that service and uses fixed map coordinates. No device location, photo or player details are requested for the forecast. The sample expires after 30 minutes or leaving the world. All gameplay works without a weather request.
+
+**Slow phone.** Open **Pause → Settings**. Choose Eco for lower 3D resolution and forced shadow removal. Balanced is the default. High renders at full size. Compact HUD hides the need bars and hint strip. Relaxed needs keeps food, water and energy above a minimum during play.
+
+Noida streets and building outlines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Estimated heights, shops, services, characters, transit and the interior are game interpretations. See ART-CREDITS.md for data and licenses.
 
 ## Find what you need
 
@@ -41,7 +60,7 @@ A storm closed the ferry route. Get the four islands working together again, the
 | Trail collection | $75 | Switch clothes, shoes and hairstyle. Customize the color in Character. |
 | Ember, a fox | $95 | Walk with one companion at a time. Pets stay off the road while driving. |
 | Clover, a fawn | $125 | Equip Clover to replace Ember. Both remain yours. |
-| Flower planters | $90 | Buy the Garden flat first, then visit its entrance. |
+| Flower planters | $90 | Buy the flat first, then visit its entrance. |
 | Voyager touring EV | $420 | Buy the compact EV first. Store the Voyager to drive the original. Paint and charge are shared. |
 
 The optional Aurora and Sunset finishes display ₹5 and ₹10. **Try them free** in the studio. Returning to the collection leaves your saved colors untouched. These previews carry no gameplay bonuses. No payment app opens in the test version.
@@ -50,9 +69,9 @@ The optional Aurora and Sunset finishes display ₹5 and ₹10. **Try them free*
 
 Drag across the road to orbit around your character. Drag up or down to change the height of your view. You can steer with your left thumb and look around with your right. **Center** moves the camera behind you. Use **View** for a clear look at the world. Dragging still rotates the camera, and a tap brings the buttons back.
 
-Walk to a **Nature trail** for foxes, deer and birds. Buy a car at **Motor works** and use the wheel or pinch to pull back for a wider shot. If your phone gets hot, pause, open **Settings** and turn sun shadows off.
+On the islands, walk to a **Nature trail** for foxes, deer and birds. Buy a car at **Motor works** and use the wheel or pinch to pull back for a wider shot. If your phone gets hot, pause, open **Settings** and turn sun shadows off.
 
-## Your first shift
+## The islands campaign
 
 1. After **Begin journey**, you start beside the mint Dispatch ring. Tap **Dispatch** or press **E**, then choose **Courier**.
 2. Follow the gold arrow northwest. To go around buildings, use the map to pick the westbound road and then turn north. The map stays north-up as you turn. Your first stop is Old Town Market. Stand inside or near the mint ring, interact and choose **Complete Courier stop**. Your wallet should read **$625** before shopping.
@@ -82,15 +101,15 @@ Use the map to pin any destination. **Track story or shift** removes the pin. Go
 
 ## Staying in business
 
-- **Jobs** pay $125 for a courier route, $210 for a two-stop survey, $265 for a taxi run or $185 for a mechanic shift, plus skill bonuses. Buy a $350 car before taxi work. Call it at both taxi stops.
-- **Travel and recovery** are free at the terminal, clinic and charger. If you run out of charge, walk to Motor works. If a job gets in the way, cancel it on the phone. You keep your existing money.
+- **Jobs** pay $125 for a courier route, $210 for a two-stop survey, $265 for a taxi run or $185 for a mechanic shift, plus skill bonuses. Buy a $350 car before taxi work. Drive between pickup and drop-off. Parking, running out of charge or being taken to the clinic sends your passenger back to pickup. You can retry without a penalty.
+- **Recovery** is free at clinics and chargers. Island flights are also free. If you run out of charge, walk to Motor works. If a job gets in the way, cancel it on the phone. You keep your existing money.
 - **Food** is available at the market and café. Use supplies from your bag. Pause → Settings → Relaxed needs reduces survival pressure. Disable sun shadows if the game runs slowly.
 - **Housing** costs $850 or $20 for a night's rest. A $120 kitchen restores food and water when resting in your own flat. Benefits carry across islands.
-- **Business** costs $1,200. After purchase or collection, work another paid shift and wait until a later game day before claiming $120. Repeated sleeping alone earns nothing.
+- **Business** costs $1,200. After purchase or collection, work another paid shift and wait until a later game day before claiming $120. The separate Noida chai orders use the daily rule above.
 - **Exploration** includes five bird records per island. Visit a nature trail and spend an in-game hour per observation. Your phone tracks the journal.
 
 ## Progress and feedback
 
-One local journey autosaves after most actions and every 30 seconds of active play. Save before exiting. Continue can recover the preceding checkpoint if the current file is damaged. Starting a new journey replaces progress. Changing devices, clearing site data or uninstalling can lose the save. Keep the same browser and origin for web play. A future Android build with a different test signing key may require a fresh installation.
+Each world autosaves independently after most actions and every 30 seconds of active play. Save before exiting. Continue can recover the preceding checkpoint if the current file is damaged. Starting a new journey replaces progress. Changing devices, clearing site data or uninstalling can lose the save. Keep the same browser and origin for web play. A future Android build with a different test signing key may require a fresh installation.
 
-For a bug report, record the build number, device, island, nearest service, current job, expected result, actual result and whether Continue recovered progress. Avoid including personal data. This alpha has no cloud sync or built-in reporting.
+For a bug report, record the build number, device, world, nearest service, current job, expected result, actual result and whether Continue recovered progress. Avoid including personal data. This alpha has no cloud sync or built-in reporting.

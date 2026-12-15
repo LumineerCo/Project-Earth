@@ -24,9 +24,30 @@ const SCENES := [
 	["Feed the waiting travellers","terminal","The whole departure hall smells of cardamom."]]
 ]
 
+const METRO_STORIES := [
+	["The last e-rickshaw","The last auto has a flat battery. Six people are waiting after a late shift.","garage",
+	["Organise a shared ride","terminal","A driver makes the last round trip before closing."],
+	["Set up a charging point","landmark","The first charger goes live for every driver."]],
+	["A notebook in the rain","Wet pages from a student’s notebook are scattered across the market.","market",
+	["Take the notes to her building","home","She reaches the exam hall with a dry copy."],
+	["Digitise the notes","landmark","A study group starts a free library."]],
+	["Platform music","A singer has a new song. The Metro crowds drown out the quiet parts.","terminal",
+	["Make a recording in the flat","home","A neighbour adds a tabla rhythm."],
+	["Stage a park rehearsal","park","The evening walkers sing the chorus."]],
+	["Festival lights","A storm has left the lane to the festival dark.","landmark",
+	["Ask the shops to light a route","market","Shop windows guide the procession."],
+	["Restore the solar lamps","garage","The footpath stays bright all evening."]],
+	["The window garden","A family moving out left a bag of marigold seeds.","home",
+	["Share seeds with vendors","market","The vendors save flowers for the next festival."],
+	["Plant a community garden","park","An empty patch of earth turns gold."]],
+	["Chai for the late shift","A delayed train has left two flasks of tea at the counter.","cafe",
+	["Take tea to the night staff","clinic","The nurses get their first break in hours."],
+	["Share it with passengers","terminal","The platform smells of ginger and cardamom."]]
+]
+
 static func generate(seed_value: int, region: int, serial: int, residents: Array) -> Dictionary:
 	var slot := posmod(seed_value+region*7+serial*5,SCENES.size())
-	var card: Array = SCENES[slot]
+	var card: Array = METRO_STORIES[slot] if residents==Noida.LOCALS else SCENES[slot]
 	var mix := ("%d/%d/%d" % [seed_value,region,serial]).sha256_text()
 	var npc: String = residents[mix.left(2).hex_to_int()%residents.size()]
 	var end: Array = ["bank","dispatch","clinic","home","cafe","park"]
@@ -52,6 +73,7 @@ static func next(life: IslandLife, done: bool) -> void:
 	var e: Dictionary = life.state.plus
 	e.serial += 1
 	e.completed += int(done)
+	e.erase("paused")
 	e.active = done and e.auto
 	e.stage = 0
 	e.branch = 0
@@ -60,7 +82,7 @@ static func next(life: IslandLife, done: bool) -> void:
 static func act(life: IslandLife, choice: int) -> String:
 	var e: Dictionary = life.state.plus
 	var story := offer(life)
-	if not e.active or life.state.job != "" or life.closest()!=story.goal:
+	if not life.story_running() or life.state.job != "" or life.closest()!=story.goal:
 		return "Follow the marked stop after any active shift."
 	if e.stage==0:
 		if choice not in [0,1]:

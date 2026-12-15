@@ -1,14 +1,20 @@
 # Project Earth • 3D art credits
 
-**LumineerCo • The First Crossing • 0.3.0 • 14 December 2026**
+**LumineerCo • Noida and The First Crossing • 0.4.1 • 15 December 2026**
 
 Artwork in this build is bundled for offline use. The links below identify the sources of the assets. The licenses apply to the named contributions.
 
+## Noida map and weather
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The simplified, reprojected, clipped database is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Download the derived data](https://raw.githubusercontent.com/LumineerCo/Project-Earth/production/nova-city/game-client/sector/noida.json) or use [the transformation script](https://github.com/LumineerCo/Project-Earth/blob/production/nova-city/game-client/tools/build_sector.py). Source coordinates use WGS84. District coordinates use UTM zone 43N with a local origin. Estimated widths, floor counts, the station set, train animation, fictional stores, interior and character stories are part of the game reconstruction. No endorsement or survey accuracy is implied.
+
+The optional forecast sample is from [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game rounds temperatures and groups weather codes into effects. No live forecast is bundled. Recheck the [API terms](https://open-meteo.com/en/terms) before any commercial or public deployment. The free endpoint is intended for non-commercial evaluation.
+
 ## Characters
 
-The clothed people in Courier.glb, Mira.glb, Local.glb, Atlas.glb and Skye.glb were fitted from the [MakeHuman base mesh, targets and weights](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and the [MakeHuman CC0 system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). See the [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md) and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributions include Manuel Bastioni, Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community.
+The clothed people in Courier.glb, Mira.glb, Local.glb, Atlas.glb, Skye.glb, Aman.glb and Kavya.glb were fitted from the [MakeHuman base mesh, targets and weights](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) and the [MakeHuman CC0 system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). See the [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md) and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Contributions include Manuel Bastioni, Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community.
 
-The fitted adult characters combine the base, body targets, casual suits, shoes, hair, brows, low-poly eyes and skin materials. Clothing hides covered geometry. Exported meshes use a reduced 13-joint skeleton, fitted weights, resized textures and original procedural movement. The MakeHuman application is not distributed with the game.
+The fitted adult characters combine the base, body targets, casual suits, shoes, hair, brows, low-poly eyes and skin materials. Clothing hides covered geometry. Aman and Kavya have 78-joint rigs. The other exported meshes use a reduced 13-joint skeleton, fitted weights, resized textures and original procedural movement. The MakeHuman application is not distributed with the game.
 
 ## Fox
 
@@ -36,4 +42,4 @@ The following scans are from [Poly Haven](https://polyhaven.com/license) under [
 
 ## Original work and engine
 
-The Solstice and Voyager vehicles, gull, deer, ferry, sailing boats and tree geometry were built for Project Earth. The game also generates the buildings, shore, ridges, lighting, controls and notification sound. Godot Engine licenses and component notices are accessible from Credits. Desktop and web packages also contain Godot-Notices.txt.
+The three-wheeler, Solstice and Voyager vehicles, gull, deer, ferry, sailing boats and tree geometry were built for Project Earth. The game also generates the buildings, shore, ridges, lighting, controls, footsteps and notification sound. Godot Engine licenses and component notices are accessible from Credits. Desktop and web packages also contain Godot-Notices.txt.

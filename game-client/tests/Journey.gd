@@ -160,6 +160,11 @@ func run(controller: Node) -> void:
 		print("No draw events from headless driver")
 		get_tree().quit(1)
 		return
+	if "--sector-only" in OS.get_cmdline_user_args():
+		await test_sector()
+		print("SECTOR COMPLETE • %d passed • %d failed" % [passed,failed])
+		get_tree().quit(1 if failed else 0)
+		return
 	press("new")
 	await frame()
 	await capture("creator")
@@ -235,11 +240,22 @@ func run(controller: Node) -> void:
 	expect(SaveManager.save_game(0),"Mid-job save")
 	life.begin()
 	expect(SaveManager.load_game(0) and life.state.job=="taxi" and life.state.step==1 and life.state.driving and life.state.paint==1,"Resume job and car")
+	var before_taxi := MoneySystem.cash
 	life.ride()
+	expect(life.state.step==0 and life.job_target()=="terminal","Passenger pickup resets on exit")
 	walk_to("home")
 	life.ride()
 	life.finish_stop()
+	expect(MoneySystem.cash==before_taxi and life.state.shifts==1,"No taxi pay for walking the leg")
+	expect(SaveManager.load_game(0),"Restore original pickup")
+	# Route the car using its actual footprint, not a pedestrian path.
+	for x in range(-59,60):
+		for z in range(-59,60):
+			graph.set_point_solid(Vector2i(x,z),not game.world.can_enter(Vector2(x,z),1.25))
+	walk_to("home")
+	life.finish_stop()
 	life.ride()
+	inspect_region()
 	expect(life.state.shifts==2,"Taxi paid")
 	await frame()
 	await capture("neighborhood")
@@ -348,6 +364,14 @@ func run(controller: Node) -> void:
 	await frame()
 	press("continue")
 	expect(game.in_game and life.state.finished and life.state.furniture,"Continue after credits")
+	game.choose("title")
+	await frame()
+	await test_sector()
+	game.choose("title")
+	await frame()
+	press("continue")
+	expect(not life.city and life.state.finished,"Noida never replaces islands")
+	SaveManager.delete_save(1)
 	SaveManager.delete_save(0)
 	DirAccess.remove_absolute(SaveManager.directory)
 	game.tone.stop()
@@ -357,7 +381,13 @@ func run(controller: Node) -> void:
 
 func test_integrity() -> void:
 	var snapshot := SaveManager._snapshot().duplicate(true)
+	var case_number := 0
 	for mutate in [
+		func(d: Dictionary): d.player_stats.total_xp += 1,
+		func(d: Dictionary): d.player_stats.skills.unexpected = 2,
+		func(d: Dictionary): d.player_data.life.paid = WorldTime.get_day()+1,
+		func(d: Dictionary): d.player_data.life.friends["0/Mira"] = {"visits":1,"day":WorldTime.get_day()+1},
+		func(d: Dictionary): d.player_data.life.crop = -0.8,
 		func(d: Dictionary): d.player_data.life.shifts = -1,
 		func(d: Dictionary): d.player_data.life.harvests = -1,
 		func(d: Dictionary): d.player_data.life.birds.append("Unknown bird"),
@@ -378,8 +408,19 @@ func test_integrity() -> void:
 		func(d: Dictionary): d.shops.shops[IslandLife.MARKET].inventory[1].item_id = "bread"
 	]:
 		var bad := snapshot.duplicate(true)
+		case_number += 1
 		mutate.call(bad)
-		expect(not SaveManager._valid(bad),"Reject damaged save field")
+		expect(not SaveManager._valid(bad),"Reject damaged save field, case "+str(case_number))
+	var interrupted := SaveManager._slot_path(2)+".tmp"
+	var valid_payload := JSON.stringify(snapshot,"",true,true)
+	var staged := FileAccess.open(interrupted,FileAccess.WRITE)
+	staged.store_string(JSON.stringify({"body":valid_payload,"digest":valid_payload.sha256_text()}))
+	staged.close()
+	var prev_name: String = GameManager.player_data.name
+	GameManager.player_data.name = ""
+	expect(not SaveManager.save_game(2) and SaveManager.has_save(2),"Invalid save cannot destroy sole staged checkpoint")
+	GameManager.player_data.name = prev_name
+	SaveManager.delete_save(2)
 	var old := snapshot.duplicate(true)
 	old.save_version = 2
 	old.game_version = "0.2.0-alpha"
@@ -389,7 +430,17 @@ func test_integrity() -> void:
 	file.store_string(JSON.stringify({"body":body,"digest":body.sha256_text()}))
 	file.close()
 	var migrated := SaveManager._best(2)
-	expect(not migrated.is_empty() and migrated.save_version==3 and migrated.player_data.life.plus.changes==0 and migrated.player_data.life.finished,"Recovered v2 staged file, added profile defaults")
+	expect(not migrated.is_empty() and migrated.save_version==SaveManager.SAVE_VERSION and migrated.player_data.life.plus.changes==0 and migrated.player_data.life.finished,"Recovered v2 staged file, added profile defaults")
+	SaveManager.delete_save(2)
+	var v3 := snapshot.duplicate(true)
+	v3.save_version = 3
+	v3.game_version = "0.3.0-alpha"
+	body = JSON.stringify(v3,"",true,true)
+	file = FileAccess.open(SaveManager._slot_path(2),FileAccess.WRITE)
+	file.store_string(JSON.stringify({"body":body,"digest":body.sha256_text()}))
+	file.close()
+	var updated := SaveManager._best(2)
+	expect(not updated.is_empty() and updated.save_version==SaveManager.SAVE_VERSION and updated.player_data.life.plus.changes==snapshot.player_data.life.plus.changes and updated.player_data.life.plus.female==snapshot.player_data.life.plus.female and updated.player_data.life.plus.owned==snapshot.player_data.life.plus.owned,"v3 profile migration")
 	SaveManager.delete_save(2)
 	expect(not InventorySystem.has_item("",0) and not InventorySystem.has_item("bread",-1),"No phantom stock")
 	var bank := MoneySystem.bank_balance
@@ -531,6 +582,16 @@ func test_stories() -> void:
 		await capture("choice"+str(choice))
 		press("scene/"+str(choice))
 		expect(e.branch==choice and e.stage==1,"Branch recorded")
+		game.choose("stories")
+		await frame()
+		press("pause_story")
+		expect(not life.story_running() and e.active and e.stage==1,"Pause retains current branch")
+		expect(SaveManager.save_game(0) and SaveManager.load_game(0) and not life.story_running(),"Story pause persists")
+		e = life.state.plus
+		game.choose("stories")
+		await frame()
+		press("accept")
+		expect(life.story_running() and e.stage==1 and e.branch==choice,"Resume retains chosen route")
 		IslandTales.act(life,2)
 		expect(e.stage==1,"Remote delivery blocked")
 		expect(SaveManager.save_game(0) and SaveManager.load_game(0),"Resume story")
@@ -565,3 +626,240 @@ func test_residents() -> void:
 	var needed := level*500 - PlayerStats.current_xp
 	PlayerStats.add_xp(needed + level*500)
 	expect(PlayerStats.level==level+1 and PlayerStats.current_xp==level*500,"Multiple level thresholds are recomputed")
+
+func test_sector() -> void:
+	press("metro_new")
+	await frame()
+	await capture("aman")
+	press("gender/female")
+	await frame()
+	press("zoom")
+	await frame()
+	await capture("kavya")
+	press("begin")
+	await frame()
+	var world: SectorWorld = game.world
+	if world==null:
+		expect(false,"Noida constructor")
+		return
+	var s := life.state
+	var c: Dictionary = s.sector
+	expect(life.city and game.in_game and SaveManager.has_save(1),"Separate Noida slot")
+	expect(WorldTime.time_scale==1 and Noida.date_at(180)==[2,1,1,0] and Noida.date_at(45)==[1,4,1,1],"Calendar and clock")
+	expect(world.geo.count==613 and world.geo.streets.size()==349 and world.geo.rails.size()==4,"UTM mesh")
+	expect(world.avatar.get_node("Skeleton3D").get_bone_count()==78 and world.people[0].get_node("Skeleton3D").get_bone_count()==78,"78 joint hero and neighbour")
+	expect(world.traffic.size()==6 and world.birds.size()==7 and world.people.size()==8,"Street life")
+	expect(life.closest()=="dispatch" and world.can_enter(life.pos,0.42),"Spawn at Metro desk")
+	expect(not world.can_enter(Vector2(-888,100),0.4) and not world.can_enter(Vector2(-568,-3),0.4),"Boundary and shop collision")
+	for key in Noida.TITLES:
+		expect(world.can_enter(life.point(key),0.42),"Pedestrian access "+key)
+		if key in ["terminal","garage","home","dispatch"]:
+			expect(world.can_enter(life.point(key),1.25),"EV access "+key)
+	if "--sector-only" not in OS.get_cmdline_user_args():
+		check_city_paths(world)
+	expect(not SaveManager.save_game(0),"Cannot overwrite the island slot")
+	var other := SaveManager._slot_path(0)
+	if FileAccess.file_exists(other):
+		var here := SaveManager._slot_path(1)
+		expect(game._save(),"Reserve city backup")
+		DirAccess.copy_absolute(other,here)
+		expect(SaveManager.load_game(1) and SaveManager.recovered and life.city,"Wrong-world primary reports recovery")
+		expect(game._save(),"Commit restored Noida save")
+		var backup := SaveManager._read(here+".bak")
+		expect(not backup.is_empty() and backup.player_data.life.has("sector"),"Wrong-world primary cannot replace the valid backup")
+		s = life.state
+		c = s.sector
+	var inconsistent := SaveManager._snapshot().duplicate(true)
+	inconsistent.player_data.life.visited.append(1)
+	expect(not SaveManager._valid(inconsistent),"Noida cannot import island stamps or visits")
+	expect(Noida.parse_observation({"current":{"temperature_2m":25,"weather_code":6}}).is_empty(),"Unknown condition code ignored")
+	var dup := SaveManager._snapshot().duplicate(true)
+	dup.player_data.life.sector.neighbors[0].memory = [WorldTime.get_day(),WorldTime.get_day()]
+	expect(not SaveManager._valid(dup),"Duplicate neighbour date rejected")
+	game.forecast = HTTPRequest.new()
+	game.add_child(game.forecast)
+	var stale: HTTPRequest = game.forecast
+	game.choose("climate_mode/3")
+	game._observation(HTTPRequest.RESULT_SUCCESS,200,[],'{"current":{"temperature_2m":23,"weather_code":61}}'.to_utf8_buffer(),stale)
+	expect(c.climate==3 and not life.district.fresh() and game.forecast==null,"Manual weather wins over late network callback")
+	game.choose("climate_mode/0")
+	game.choose("climate_mode/9")
+	expect(c.climate==0,"Invalid climate cannot poison an autosave")
+	c.climate = 0
+	var bad := SaveManager._snapshot().duplicate(true)
+	bad.player_data.life.sector.chapter = 7
+	expect(not SaveManager._valid(bad),"Reject inconsistent story state")
+	var aid := Noida.DEFAULT.duplicate(true)
+	aid.debt = 40
+	aid.support = 40
+	expect(Noida.essential(aid,12) and aid.support==28 and MoneySystem.cash==500,"Restricted aid first")
+	expect(Noida.reward(aid,20) and aid.debt==30 and MoneySystem.cash==510,"Repay only half")
+	MoneySystem.spend_cash(10)
+	var tales := {}
+	for i in 6:
+		var event := IslandTales.generate(42,0,i,Noida.LOCALS)
+		tales[event.card[0]] = true
+		expect(Noida.TITLES.has(event.finish) and event.card in IslandTales.METRO_STORIES,"Local story route")
+	expect(tales.size()==6,"Six distinct Noida stories")
+	expect(Noida.parse_observation({"current":{"temperature_2m":29.3,"weather_code":61}})=={"weather":"Rain","temperature":29},"Live weather parser")
+	for raw in [null,[],{},{"current":null},{"current":{"weather_code":1,"temperature_2m":999}},{"current":{"weather_code":"Rain","temperature_2m":22}}]:
+		expect(Noida.parse_observation(raw).is_empty(),"Invalid observation ignored")
+	game.ui.toast_clock = 0
+	await frame()
+	await capture("station")
+	WorldTime.game_time_seconds = WorldTime.get_day()*86400+9*3600
+	await frame()
+	await capture("morning")
+	game.clean_view = true
+	world.yaw = 0.86
+	world.pitch = -0.13
+	world.distance = 5.2
+	await frame()
+	await capture("street")
+	world.yaw = 0.32
+	world.pitch = -0.075
+	world.distance = 3.92
+	game.clean_view = false
+	await frame()
+	press("map")
+	await frame()
+	await capture("sector-map")
+	press("back")
+	await frame()
+	press("use")
+	await frame()
+	press("job/parcel")
+	await frame()
+	press("phone")
+	await frame()
+	press("routes")
+	await frame()
+	await capture("cab")
+	press("transport/market")
+	expect(life.closest()=="market" and MoneySystem.cash==495,"Ride and fare")
+	await frame()
+	press("use")
+	await frame()
+	press("stop")
+	expect(c.chapter==1 and MoneySystem.cash==620,"First Metro job")
+	game.choose("transport/garage")
+	await frame()
+	press("use")
+	await frame()
+	press("bench")
+	await frame()
+	press("switch/"+str(int(game.sequence[0])%3+1))
+	expect(game.wiring=="","Bad circuit reset")
+	for digit in game.sequence:
+		await frame()
+		press("switch/"+digit)
+	expect(c.chapter==2 and MoneySystem.cash==790,"Repair reward")
+	game.choose("switch/1")
+	expect(MoneySystem.cash==790,"Replay ignored")
+	game.choose("transport/dispatch")
+	game.choose("job/parcel")
+	game.choose("transport/clinic")
+	game.choose("stop")
+	game.choose("transport/home")
+	game.choose("act/buy")
+	expect(s.house and c.chapter==3,"Purchase flat from earnings")
+	game.choose("use")
+	await frame()
+	press("door")
+	await frame()
+	expect(game.inside() and game.world.move(Vector2.RIGHT,0.4)>0,"Walk inside flat")
+	expect(game.world.move(Vector2.RIGHT,8)==0,"Indoor wall collision")
+	game.ui.toast_clock = 0
+	await capture("flat")
+	game.choose("transport/park")
+	expect(not game.inside() and life.closest()=="park","Auto exits flat")
+	game.choose("act/observe")
+	expect(c.chapter==4 and s.birds.size()==1,"Green belt chapter")
+	game.choose("close")
+	game.choose("accept")
+	for choice in ["1","2","2"]:
+		if life.closest()!=life.objective():
+			game.choose("transport/"+life.objective())
+		await frame()
+		game.choose("scene/"+choice)
+	expect(s.plus.completed==1 and c.chapter==5,"Complete city story")
+	game.choose("transport/landmark")
+	game.clean_view = true
+	await frame()
+	await capture("hub")
+	game.clean_view = false
+	game.choose("sector_action/hub")
+	game.choose("transport/terminal")
+	game.choose("sector_action/final")
+	var balance := MoneySystem.cash
+	game.choose("sector_action/final")
+	expect(c.chapter==7 and MoneySystem.cash==balance,"Final award once")
+	for i in 7:
+		life.rest(24)
+		life.district.update(life)
+		life.talk("Ravi")
+	expect(c.neighbors[0].memory.size()==5,"Bounded relationship memory")
+	for page in ["phone","city","locals","climate","settings","map","journal","routes"]:
+		game._page(page)
+		await frame()
+		expect(game.ui.hits.size()>0,"Controls on "+page)
+	game.choose("climate_mode/2")
+	game.choose("quality")
+	game.choose("compact")
+	game.choose("close")
+	await frame()
+	expect(world.drops.visible,"Monsoon rain renderer")
+	await capture("monsoon")
+	expect(game._save() and SaveManager.has_save(1),"Checkpoint Noida")
+	game.choose("title")
+	await frame()
+	press("metro_continue")
+	await frame()
+	expect(life.city and life.state.sector.chapter==7 and life.state.sector.climate==2 and life.state.sector.compact and life.state.sector.quality==2 and life.state.house,"Reload all chapter progress and options")
+	# Isolate the end-of-charge edge so the finished campaign is unmodified.
+	life.pos = life.point("terminal")
+	life.state.car = true
+	life.state.job = "taxi"
+	life.state.driving = true
+	life.state.step = 1
+	life.state.fuel = 0.0065
+	var start := life.pos
+	game.velocity = Vector2.DOWN*15
+	game.ui.stick = Vector2.DOWN
+	game._process(0.2)
+	expect(life.pos.distance_to(start)<=0.101 and life.pos.distance_to(start)>0.09,"Last battery units bound real distance")
+	expect(not life.state.driving and life.state.step==0 and game.velocity==Vector2.ZERO,"Battery exhaustion resets passenger and momentum")
+	game.ui.stick = Vector2.ZERO
+	SaveManager.delete_save(1)
+
+func check_city_paths(world: SectorWorld) -> void:
+	# A conservative 2 m grid. Clear 1.15 m around every waypoint so that
+	# adjacent grid cells share traversable space for a 42 cm player.
+	var nav := AStarGrid2D.new()
+	nav.region = Rect2i(-340,-130,405,285)
+	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	nav.update()
+	for x in range(nav.region.position.x,nav.region.end.x):
+		for z in range(nav.region.position.y,nav.region.end.y):
+			var cell := Vector2i(x,z)
+			nav.set_point_solid(cell,not world.can_enter(Vector2(cell)*2.0,1.15))
+	var start := Vector2i(-288,0)
+	for key in Noida.TITLES:
+		var destination := life.point(key)
+		var route := false
+		for offset in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+			var end := Vector2i((destination/2.0).round()+offset)
+			if nav.is_point_solid(end) or destination.distance_to(Vector2(end)*2.0)>IslandLife.RADIUS:
+				continue
+			var path := nav.get_id_path(start,end)
+			if path.is_empty():
+				continue
+			var clear := true
+			for i in range(1,path.size()):
+				if not world.can_enter(Vector2(path[i-1]+path[i]),0.68):
+					clear = false
+					break
+			if clear:
+				route = true
+				break
+		expect(route,"Walking route to "+key)

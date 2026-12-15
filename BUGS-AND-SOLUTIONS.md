@@ -1,10 +1,79 @@
-# Project Earth • Defect register and test report
+# Project Earth • Defects, fixes and Android testing
 
-**LumineerCo | 0.3.0 alpha | 14 December 2026 | Reviewed baseline 450bbe3**
+**LumineerCo | Noida 0.4.1 alpha | 15 December 2026**
 
-**Decision — suitable for closed offline playtesting. Hold public sales.** Critical remaining work includes merchant and recovery readiness, real Android input and performance testing, Windows execution and visual polish. No production approval or claim of a bug-free game follows from the automated run.
+[Player instructions](PLAYER-GUIDE.md) · [Production and build steps](PRODUCTION.md) · [Release notes](docs/ANDROID-RELEASE.md) · [Regression suite](game-client/tests/Journey.gd)
 
-[Player instructions](PLAYER-GUIDE.md) · [Production record](PRODUCTION.md) · [Merchant controls](gateway/README.md) · [Package fingerprints](docs/SHA256SUMS)
+## What changed since 0.4.0
+
+The original journey passed 1,454 checks. The first expansion reproduced 14 failing assertions across the cases below. Related assertions are grouped together. Extra checks added after those repairs cover interrupted rides, power depletion, delayed network responses and pausing stories.
+
+| Finding | Reproduction and effect | Fix and regression |
+|---|---|---|
+| A01 · High · Taxi pay | Pick up a passenger, exit the EV, walk to the flat, recall the car and claim the fare. Earlier tests actually allowed this. | Centralise parking. Interrupting a passenger leg sends the passenger back to the terminal, including flat entry and clinic recovery. An old parked mid-trip save also resets the pickup. Test both the unpaid walk and a real trip using a grid with the full car radius. |
+| A02 · High · Last recovery copy | Interrupt after rotating the primary so only the staged file exists. Trigger an invalid save. The client truncated that last file. | Validate a separate pending file before changing a candidate. Protect the staged copy when no valid primary exists. The fixture uses an invalid name and verifies that the prior save is readable. |
+| A03 · High · Backup rotation | Put a valid island save in the city primary position with a valid Noida backup. Recovery was silent and the next save could replace that backup with data for the wrong world. | Apply the same world check during read, recovery reporting and rotation. The test reads the backup after the next save. Detect unreadable city and island files on the title screen. |
+| A04 · Medium · Progress consistency | Present a lifetime XP total that disagrees with the current level or add an unexpected skill. | Check the cumulative level formula, the stat and skill field counts and each value. This rejects inconsistent records before modifying global state. |
+| A05 · Medium · Clock and geography | Supply future café payouts, future conversations, duplicate neighbour dates, a partial negative planting time or an island visit in the Noida slot. | Validate day bounds, increasing visit dates, the planting sentinel, campaign region, ride and growing state. Validate city and island time scales separately. |
+| A06 · Medium · Weather | An unused condition number was accepted. An out-of-range manual choice could make a save unreadable. A late response could also override manual weather. | Accept the supported condition codes and five menu values only. Cancel pending work on manual selection and match callbacks to the active request. The test delivers a synthetic late reply. |
+| A07 · Medium · Battery | A nearly empty EV could move a complete frame before parking. Momentum then carried over on foot. | Limit each step by available charge. Clear velocity and return the passenger on exhaustion. A 0.0065-unit battery is tested against 0.10 m of travel. |
+| A08 · Medium · Story priorities | A local story hid the main route until completed or skipped. | Pause the active story without discarding the current decision. Check save, load and resume on both branches. A paused local story still belongs to its island. |
+| A09 · Low · Release controls | The desktop diagnostic panels could still be toggled outside the editor. Eco’s disabled shadow setting also appeared interactive. | Disable both diagnostic panels in exports. Explain the Eco limit and avoid changing the hidden preference. |
+| A10 · High · Android package | The 4.7.2 exporter references a missing themed icon. The old test signer was unavailable. | Restore the compiled resource alias before alignment, then sign the release template. Use a distinct application ID. Verify the package, signer, permissions, archive integrity, map, main 3D scenes and absence of developer files. |
+
+## Release evidence and limits
+
+- Clean verification uses Godot 4.7.2, Python 3, OpenSSL and disposable save directories. The current reference result is 1,515 journey assertions with merchant fixtures, 114 loaded resources, 14 smaller engine checks and five Python merchant tests. Rendering adds capture checks. Counts measure specific assertions and do not certify a bug-free release.
+- A rendered 960 × 540 journey with screenshot capture passed 1,541 checks. After the final check the Mesa software renderer logged two unreleased GL textures of 349,524 bytes each at shutdown. A normal title launch and a rendered Noida-only run (406 checks) closed cleanly. Repeat the island and city transitions on a handset while monitoring memory. Long-session GPU use is still open for verification.
+- A non-debuggable Android ARM64 build passed APK signature v2 and v3 verification, 16 KiB ZIP alignment checks and Android resource inspection. The public artifact is built and signed in GitHub Actions. Its SHA-256 and certificate fingerprint are listed on the release page.
+- Physical Android installation, performance under sustained load, sound, native image selection, soft keyboard behaviour and real weather service availability remain device checks. The local test signer is temporary. There is no account-level recovery or automatic migration between package IDs.
+- Offline save hashes detect damage. Someone controlling their own device can edit local progress. The build does not settle real payments or issue monetary rewards.
+
+## Previously logged for 0.4.0
+
+A01–A10 above supersede any earlier advice on taxi rides, pausing side stories, signatures, updates or download formats.
+
+## Noida release findings
+
+Reproduced issues are distinguished from preventive controls. The latter describe risks caught in design or code review. All examples use disposable local game accounts.
+
+| ID and severity | How to reproduce or inspect | Cause and resolution | Verification |
+|---|---|---|---|
+| N01 High, reproduced | Call an EV on the first terminal marker. | The initial centre was pedestrian-accessible but a support column overlapped the EV radius. Moved the terminal point to local (−586, −19). | Assert 1.25 m clearance at four vehicle stops and check all ten on foot. |
+| N02 High, reproduced in QA | Load an island snapshot directly while a Noida frame is active. | The previous scene continued reading city-only fields. Route switches through the title and rebuild from the loaded campaign. The QA path now uses Continue, with the engine log included in pass criteria. | Reproduced two script errors despite a zero assertion failure count in an intermediate run. Final clean scan and journey produced neither. |
+| N03 High, preventive | Start a second world or present a snapshot of the wrong type. | One global save could overwrite or misread the other. Reserve slot 0 for islands and 1 for Noida. Check the type on write and when choosing primary, staged or backup data. | A Noida write to slot 0 is refused. Finishing Noida then continuing islands restores the old ending. Legacy v2 and v3 fixtures import. |
+| N04 High, preventive | Trigger final, hub or circuit completion twice or interact away from the destination. | Without a stage and place guard an award might repeat. Use the current chapter, nearest marker and one advancing transaction. Circuit errors reset the pattern. | Wrong first digit resets, correct test pays $175, repeated completion keeps the balance unchanged. Impossible chapter snapshots are rejected. |
+| N05 Medium, reproduced | Approach the tech hub and inspect the lane. | Random decorative trees or posts could obstruct a carriageway. Reject trees within a road half-width plus 0.55 m. Only place sign supports on available ground. | Inspected the [hub after the change](docs/noida/hub.jpg) and tested route connectivity. Floating goal plaques remain game markers. |
+| N06 Medium, preventive | Arrive broke or use a booked ride during taxi work. | Paid travel could trap a player or bypass the requirement to drive. Free Metro desk return, free care, checked fare, no charge for a duplicate stop, no hired auto on an active taxi shift. | Paid ride reduces the starting wallet to $495. Free return supports the second shift. Check cancellation, low funds and boarding manually on device. |
+| N07 Medium, preventive | Use assistance and immediately collect an award. | Charging for unused credits would penalise a player and could duplicate aid. Only essentials draw down support. An outstanding debt blocks repeated requests. | Of $40, a $12 service leaves $28 restricted. A $20 reward recovers $10, leaving $30 debt including the unused $28. Aid never enters cash. |
+| N08 Medium, preventive | Leave the flat, resume a save or book a ride from inside. | Room coordinates could leak into the outdoor save and put the player inside a wall. Store the exterior point and keep the indoor offset transient. Block car use and bound indoor walking. | Walked inside, tried crossing a wall, booked an auto out and restored ownership from disk. |
+| N09 Medium, preventive | Force a malformed temperature, missing object, out-of-range value or unexpected weather code type. | An external request must not block the campaign. Validate typed, finite values, cap the body, reject redirects, limit frequency, expire readings and retain offline state on failure. | Passed malformed and synthetic rain fixtures. No live connection or device GPS needed for automated progression. A real-device network test remains open. |
+| N10 Medium, preventive | Talk to the same person on different dates or move far from the station. | Unbounded conversation logs and full updates for distant residents would grow over time. Use five visit dates per person, capped daily catch-up and distance-based animation updates. | Seven visits leave five remembered dates. Physical-device frame rate and crowd clipping remain open. |
+| N11 Medium, reproduced | Start the web export under WebKitGTK with Mesa software rendering. Inspect console output as the title and character are rendered. | Preserving the drawing buffer triggered repeated invalid blit warnings in this browser. Reducing multisampling alone did not fix it. The web finalizer requests a non-retained buffer for the game canvas, which redraws every frame. | Confirmed zero WebGL rendering errors through Courier selection in the final local WebKitGTK run. The finalizer rejects unrecognised templates and is safe to reapply. Recheck mobile browsers separately. |
+| N12 Low, reproduced during import | Load the new GDScript files before starting a build. | Loop values from mixed arrays caused ambiguous inferred types. Explicitly typed the offsets and boolean. | A fresh checkout imports and scans cleanly. |
+| N13 Medium, preventive | Compare the street and property chapter after an active story auto-starts. | A new offer takes navigation priority. The City life screen retains the chapter objective. Selecting Other actions permits the venue interaction. | Auto-next can be switched off and the pending offer skipped. A dedicated pause-story control would improve this further. |
+
+## Test evidence
+
+- Ran `bash game-client/tools/verify.sh` in a clean staged checkout under an isolated user directory. The campaign suite passed 1,454 checks with zero failures. These are assertions including visibility and layout checks, not 1,454 distinct bug reports. The resource scan loaded 114 resources. The three smaller suites reported 6, 3 and 5 passes. Five merchant tests used synthetic keys and no bank transaction.
+- The route test builds a two-metre four-direction grid covering the service area, rejects points within 1.15 m of obstacles and checks midpoint clearance. It found a route from near the spawn to each service radius. Direct stop tests then exercised the actual booking commands. This does not test every possible path through the map.
+- The rendered focused run passed 410 checks on Linux under software OpenGL at 1152 × 648. [In-game captures](docs/noida) show the player, station, studio, flat, street map and hub. Captures use test camera positions and game times. The test used simulated mobile controls and a fixed simulation step, so its frame rate cannot be reported as handset performance.
+- In the exported Linux and web games, selected Noida, created the default male avatar, opened Metro desk and started Courier. Read the isolated Linux save and confirmed `job=parcel`. Audio hardware was absent. The Windows executable passed PE architecture inspection only.
+- Verified Android ARM64, version 4, package identity, launcher alias, signing and ZIP alignment. The 0.3 and 0.4 debug signer certificates match. The APK includes the same derived map digest as the source. Android installation, OS prompts, real selfie selection, frame time and upgrade on a physical phone are unverified.
+
+## Before inviting a larger audience
+
+| Priority | Owner | Acceptance test |
+|---|---|---|
+| 1 | Android QA | Upgrade a disposable Stories install, resume its save, play through Noida on a 4 GB device, switch apps during a save, and confirm recovery after forced termination. Test airplane mode and weather refresh with no connection. |
+| 2 | Design and accessibility | Test legibility at several landscape aspect ratios, cutouts and large text. Check assist controls and comfort with first-time players. Review HUD and contrast in rain and night. |
+| 3 | World and art | Inspect dense intersections, curb contact, tree placement, occlusion, car turns, pet clipping and whether players recognise the route. Vehicles and trains are animated scenery without a traffic simulation. The exterior map is incomplete in places. |
+| 4 | Economy and support | Test full wallet, aid exhaustion, repeated rest and shop resale on extended saves. The local digest detects corruption only. It cannot protect a competitive economy or enforce account-level name changes. Keep real purchases off. |
+| 5 | Platform | Run the Windows executable on supported hardware, test mobile WebGL, persistent browser storage, sound, low-memory restart and native image picker cancellation. |
+
+## Archived 0.3.0 report
+
+The following findings and counts apply to the Stories build. Use the record above for the current release.
 
 ## Evidence and scope
 

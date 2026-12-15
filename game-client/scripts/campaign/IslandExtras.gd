@@ -36,6 +36,8 @@ static func valid(s: Dictionary) -> bool:
 			return false
 	if e.serial < 0 or e.serial > 100000000 or e.completed < 0 or e.completed > e.serial:
 		return false
+	if not e.get("paused",false) is bool or (e.get("paused",false) and not e.active):
+		return false
 	if (not e.active and e.stage != 0) or (e.stage == 0 and e.branch != 0):
 		return false
 	var seen := {}
@@ -62,12 +64,12 @@ static func shop(s: Dictionary, key: String) -> String:
 	var info: Array = CATALOG[key]
 	var e: Dictionary = s.plus
 	if info[2] == "house" and not s.house:
-		return "Buy a Garden flat first."
+		return "Buy a flat first."
 	if info[2] == "car" and not s.car:
-		return "Buy your first EV at Motor works."
+		return "Buy your first EV at the garage."
 	if key not in e.owned:
 		if not MoneySystem.spend_cash(info[1]):
-			return "Earn more credits at Dispatch."
+			return "Complete another shift to earn more credits."
 		e.owned.append(key)
 	var on := not equipped(e,key)
 	if key in ["fox","fawn"]:

@@ -14,6 +14,8 @@ var birds: Array[Node3D] = []
 var foxes: Array[Node3D] = []
 var paint := -1
 var tick := 0.0
+var inertia := 0.0
+var city_preview := false
 var preview := true
 var yaw := 0.83
 var pitch := 0.155
@@ -87,6 +89,11 @@ func construct(model: IslandLife) -> void:
 		var citizen := Actors.person(self,i+1)
 		citizen.add_to_group("npcs")
 		people.append(citizen)
+	_create_traffic()
+	refresh_extras()
+	advance(0,Vector2.ZERO,0)
+
+func _create_traffic() -> void:
 	for i in 6:
 		var auto := Actors.car(self,VEHICLES[i%5],i%3==1)
 		auto.add_to_group("vehicles")
@@ -111,8 +118,6 @@ func construct(model: IslandLife) -> void:
 		foxes.append(Actors.fox(self,0.38*i))
 	deer = preload("res://art/Doe.glb").instantiate()
 	add_child(deer)
-	refresh_extras()
-	advance(0,Vector2.ZERO,0)
 
 func vehicle_update() -> void:
 	if paint != int(life.state.paint):
@@ -175,6 +180,7 @@ func _camera(p: Vector3, dt: float) -> void:
 	var limit := distance+(2.4 if car else 0.0)
 	if back.y<0:
 		limit = minf(limit,(aim.y-0.35)/-back.y)
+	limit = geometry_limit(Vector2(back.x,back.z),limit)
 	# Cast the camera arm against the same lot and trunk footprints used for motion.
 	var flat := Vector2(back.x,back.z)
 	for rect in walls:
@@ -205,6 +211,9 @@ func _camera(p: Vector3, dt: float) -> void:
 		vehicle.visible = not (along>-0.7 and along<boom+1.2 and absf(delta.dot(camera.basis.x))<1.55)
 	if not motor.visible and car:
 		camera.position.y = maxf(camera.position.y,1.66)
+
+func geometry_limit(_dir: Vector2,limit: float) -> float:
+	return limit
 
 func _wildlife() -> void:
 	var trail := life.point("park")
@@ -238,7 +247,7 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 	for axis in ROADS:
 		if absf(pos.x-axis)<4.23 or absf(pos.y-axis)<4.23:
 			pavement = false
-	var p := Vector3(pos.x,0.122 if pavement else 0.052,pos.y)
+	var p := Vector3(pos.x,0.122 if pavement and not life.city else 0.052,pos.y)
 	vehicle_update()
 	avatar.position = p+Vector3.UP*jump
 	motor.position = p
@@ -250,13 +259,22 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 	last_position = pos
 	var stride := clampf(travelled/maxf(dt,0.001)/3.1,0,1)
 	step_phase += minf(travelled*3.28,dt*16.8)
-	Actors.pose(avatar,step_phase if stride>0.01 else tick*1.5,stride,jump)
+	inertia = lerpf(inertia,stride,1.0-exp(-dt/0.08))
+	Actors.pose(avatar,step_phase if inertia>0.01 else tick*1.5,inertia,jump,tick,0.0,1.0-PlayerStats.get_stat("stamina")/PlayerStats.max_stats.stamina)
 	_follow(dt,p)
 	Actors.roll(motor,travelled)
-	_ferry_update()
+	_environment(dt,p)
 	var d := p-guide.position
 	guide.rotation.y = atan2(d.x,d.z) if d.length()<6 else 0.0
-	Actors.pose(guide,tick*1.42,0,0)
+	Actors.pose(guide,tick*1.42,0,0,tick,1.0 if d.length()<5 else 0.0)
+	_people(dt,p)
+	_lighting()
+	_camera(p,dt)
+
+func _environment(_dt: float,_p: Vector3) -> void:
+	_ferry_update()
+
+func _people(dt: float,p: Vector3) -> void:
 	for i in traffic.size():
 		var lead := 1 if i%2==0 else -1
 		var line := float(ROADS[i%3])+lead*1.9
@@ -264,21 +282,7 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 		traffic[i].position = Vector3(line,0.052,along) if i<3 else Vector3(along,0.052,line)
 		traffic[i].rotation.y = (0 if i<3 else PI/2)+(PI if lead<0 else 0.0)
 		Actors.roll(traffic[i],dt*6.5)
-	# Assign the speaking resident to the current errand, without spawning a duplicate.
-	var active: bool = life.state.plus.active and life.state.job==""
-	var mark := str(life.state.plus.serial)+"/"+str(life.state.plus.stage) if active else ""
-	if mark!=actor_destination:
-		actor_destination = mark
-		resident_index = -1
-		if active:
-			var story := IslandTales.offer(life)
-			resident_index = life.data.residents.find(story.npc)
-			var center := life.point(story.goal)
-			for a in 8:
-				var at := center+Vector2.RIGHT.rotated(a*PI/4)*1.45
-				if can_enter(at,0.45):
-					meeting = Vector3(at.x,0.12,at.y)
-					break
+	_assign_story()
 	for i in people.size():
 		var hour := WorldTime.get_hour()
 		var line := float(ROADS[i%3])+(-5.1 if i%2 else 5.1)
@@ -317,6 +321,8 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 		if people[i].position.distance_squared_to(p)<1450:
 			Actors.pose(people[i],tick*(7.8 if moving>0 else 1.5)+i,0.77*moving,0)
 	_wildlife()
+
+func _lighting() -> void:
 	var day := clampf(sin((WorldTime.get_day_progress()-0.25)*TAU)*1.6,0,1)
 	var wet := life.weather()=="Rain"
 	sun.light_energy = 0.065+day*(0.43 if wet else 1.04)
@@ -332,7 +338,6 @@ func advance(dt: float, direction: Vector2, jump: float) -> void:
 	for light in street_lights:
 		light.visible = day<0.69
 		light.light_energy = (1-day)*4.1
-	_camera(p,dt)
 
 func _ferry_update() -> void:
 	ferry.rotation.y = 0.15
@@ -435,6 +440,7 @@ func present(style: Dictionary) -> void:
 		model_view.get_node("Skeleton3D/Walker").mesh = null
 		studio.remove_child(model_view)
 		model_view.queue_free()
+	studio.set_meta("city",city_preview if preview else life.city)
 	model_view = Actors.person(studio,-1,style)
 	studio.visible = true
 	sun.light_energy = 0.32
@@ -446,15 +452,32 @@ func showcase(dt: float) -> void:
 	tick += dt
 	camera.fov = 38
 	var depth := 1.22 if close_up else 3.33
-	var look_y := (1.43*model_view.scale.y) if close_up else 0.955
+	var look_y := ((1.51 if model_view.scene_file_path.ends_with("Aman.glb") else 1.43)*model_view.scale.y) if close_up else 0.955
 	var width := get_viewport().get_visible_rect().size
 	var offset := 320.0*2*tan(deg_to_rad(camera.fov*0.5))*depth/width.y
 	camera.position = studio.position+Vector3(offset,look_y,depth)
 	camera.rotation = Vector3.ZERO
 	model_view.rotation.y = turn+0.09*sin(tick*0.8)
-	Actors.pose(model_view,tick*1.4,0,0)
+	Actors.pose(model_view,tick*1.4,0,0,tick,0.25)
 
 func leave_studio() -> void:
 	if studio:
 		studio.visible = false
 		advance(0,Vector2.ZERO,0)
+
+func _assign_story() -> void:
+	# Assign the speaking resident to the current errand, without spawning a duplicate.
+	var active: bool = life.story_running() and life.state.job==""
+	var mark := str(life.state.plus.serial)+"/"+str(life.state.plus.stage) if active else ""
+	if mark!=actor_destination:
+		actor_destination = mark
+		resident_index = -1
+		if active:
+			var story := IslandTales.offer(life)
+			resident_index = life.data.residents.find(story.npc)
+			var center := life.point(story.goal)
+			for a in 8:
+				var at := center+Vector2.RIGHT.rotated(a*PI/4)*1.45
+				if can_enter(at,0.45):
+					meeting = Vector3(at.x,0.12,at.y)
+					break

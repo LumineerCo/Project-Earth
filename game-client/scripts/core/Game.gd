@@ -9,6 +9,13 @@ const DRIVE := 15.0
 var life := IslandLife.new()
 var world: IslandWorld
 var ui := IslandHUD.new()
+var has_sector := false
+var pending_city := false
+var velocity := Vector2.ZERO
+var sequence := ""
+var wiring := ""
+var forecast: HTTPRequest
+var weather_time := -60000
 var has_save := false
 var save_problem := false
 var in_game := false
@@ -72,9 +79,14 @@ func _make_sound() -> void:
 
 func _show_title() -> void:
 	in_game = false
+	if forecast:
+		forecast.cancel_request()
+		forecast.queue_free()
+		forecast = null
+	has_sector = SaveManager.has_save(1)
 	has_save = SaveManager.has_save(0)
-	save_problem = not has_save and (FileAccess.file_exists(SaveManager._slot_path(0)) or FileAccess.file_exists(SaveManager._slot_path(0)+".bak"))
-	life.begin()
+	save_problem = (not has_save and SaveManager.has_files(0)) or (not has_sector and SaveManager.has_files(1))
+	life.begin(true)
 	_rebuild()
 	menus.clear()
 	_page("title")
@@ -83,13 +95,15 @@ func _rebuild() -> void:
 	if world:
 		remove_child(world)
 		world.queue_free()
-	world = IslandWorld.new()
+	world = SectorWorld.new() if life.city else IslandWorld.new()
+	_quality()
 	add_child(world)
 	world.construct(life)
 	world.preview = not in_game
 	if not world.can_enter(life.pos,1.25 if life.state.driving else 0.42):
 		life.pos = life.point("dispatch")
-		life.state.driving = false
+		life.park_car()
+		world.last_position = life.pos
 	WorldInspector.set_player(world.avatar)
 	jump_time = 0
 	brake = 0
@@ -99,11 +113,15 @@ func _rebuild() -> void:
 
 func _start(resume: bool) -> void:
 	if resume:
-		if not SaveManager.load_game(0):
+		if not SaveManager.load_game(1 if pending_city else 0):
 			ui.say("Could not load the journey.")
 			return
+		life.data = JSON.parse_string(FileAccess.get_file_as_string(IslandLife.FILE))
+		if life.city:
+			life.data.residents = Noida.LOCALS.duplicate()
+			life.district = Noida.new()
 	else:
-		life.begin()
+		life.begin(pending_city)
 		GameManager.player_data.name = alias_text
 		life.state.plus = draft.duplicate(true)
 	in_game = true
@@ -112,7 +130,7 @@ func _start(resume: bool) -> void:
 	if resume:
 		ui.say("Recovered previous checkpoint." if SaveManager.recovered else "Welcome back to "+life.region.name)
 	else:
-		ui.say("Meet Mira at Dispatch. Press E or tap Dispatch.")
+		ui.say("Talk to Asha at the Metro desk. Tap the gold button." if life.city else "Meet Mira at Dispatch. Press E or tap Dispatch.")
 		_save()
 
 func _page(next: String) -> void:
@@ -138,6 +156,7 @@ func _page(next: String) -> void:
 			DisplayServer.virtual_keyboard_show(editor.text,editor.get_global_rect(),DisplayServer.KEYBOARD_TYPE_DEFAULT,editor.max_length,0,editor.text.length())
 	if next in ["studio","try"]:
 		world.present(draft)
+	velocity = Vector2.ZERO
 	ui.page = next
 	PlayerStats.sprinting = false
 	ui.hits.clear()
@@ -173,10 +192,13 @@ func _save() -> bool:
 	if not in_game:
 		return false
 	autosave = 0
-	if not SaveManager.save_game(0):
+	if not SaveManager.save_game(1 if life.city else 0):
 		ui.say("Save failed. Keep playing and retry from Pause.")
 		return false
-	has_save = true
+	if life.city:
+		has_sector = true
+	else:
+		has_save = true
 	return true
 
 func _notification(what: int) -> void:
@@ -291,8 +313,13 @@ func _pointer(id: int, p: Vector2, down: bool) -> void:
 func _stick(p: Vector2) -> void:
 	ui.stick = ((p-Vector2(137,ui.size.y-135))/68).limit_length()
 
+func inside() -> bool:
+	return world is SectorWorld and world.indoors()
+
 func _use() -> void:
-	if life.state.plus.active and life.state.job=="" and life.closest()==life.objective():
+	if inside():
+		_push("site")
+	elif life.story_running() and life.state.job=="" and life.closest()==life.objective():
 		_push("stories")
 	elif life.closest() != "":
 		_push("site")
@@ -302,6 +329,8 @@ func _use() -> void:
 		ui.say("Move closer to a mint pad or resident. M opens your map.")
 
 func _report(msg: String, close := true) -> void:
+	if life.city:
+		life.district.update(life)
 	if close:
 		_close()
 	if msg != "":
@@ -330,7 +359,9 @@ func choose(command: String) -> void:
 		"confirm","guide","credits","license","pause","map","phone","bag","settings","profile","journal","messages":
 			ui.message_index = 0
 			_push(key)
-		"new","edit":
+		"new","metro_new","edit":
+			pending_city = key=="metro_new" or (key=="edit" and life.city)
+			world.city_preview = pending_city
 			draft = s.plus.duplicate(true)
 			alias_text = GameManager.player_data.name
 			world.turn = 0
@@ -375,7 +406,13 @@ func choose(command: String) -> void:
 		"look":
 			s.plus.look = (s.plus.look+1)%3
 			_save()
+		"pause_story":
+			if life.story_running():
+				s.plus.paused = true
+				s.pin = ""
+				_report("Story paused. Resume from Phone → Stories.")
 		"accept":
+			s.plus.erase("paused")
 			s.plus.active = true
 			s.pin = ""
 			_report("Story tracked • "+life.title(life.objective()))
@@ -420,7 +457,45 @@ func choose(command: String) -> void:
 			DisplayServer.clipboard_set(IslandCheckout.order_id(GameManager.player_data.player_id,sku))
 			ui.say("Order reference copied.")
 
-		"continue": _start(true)
+		"continue","metro_continue":
+			pending_city = key=="metro_continue"
+			_start(true)
+		"replay","metro_confirm","city","routes","climate","locals":
+			_push(key)
+		"quality":
+			s.sector.quality = (s.sector.quality+1)%3
+			_quality()
+			_save()
+		"compact":
+			s.sector.compact = not s.sector.compact
+			_save()
+		"climate_mode":
+			if not life.city or arg not in ["0","1","2","3","4"]:
+				return
+			if forecast:
+				forecast.cancel_request()
+				forecast.queue_free()
+				forecast = null
+			s.sector.climate = int(arg)
+			_save()
+		"observe": _weather_request()
+		"transport": _travel(arg)
+		"sector_action":
+			if life.city and arg in ["aid","auto","final","hub"]:
+				_report(life.district.act(life,arg))
+		"bench":
+			if life.city and s.sector.chapter==1 and life.closest()=="garage":
+				sequence = ["3123","1213","2231","1321"][posmod(GameManager.world_seed+s.shifts,4)]
+				wiring = ""
+				_push("bench")
+		"switch":
+			if ui.page=="bench" and arg in ["1","2","3"]:
+				wiring += arg
+				if not sequence.begins_with(wiring):
+					wiring = ""
+					ui.say("Test reset. Follow the numbers in order.")
+				elif wiring==sequence:
+					_report(life.district.act(life,"repair"))
 		"title":
 			if _save():
 				_show_title()
@@ -431,6 +506,9 @@ func choose(command: String) -> void:
 			if _save():
 				ui.say("Journey saved.")
 		"sound","shadows","assist":
+			if key=="shadows" and life.city and s.sector.quality==0:
+				ui.say("Eco turns off shadows. Choose Balanced or High first.")
+				return
 			s[key] = not s[key]
 			_save()
 		"run": running = not running
@@ -443,6 +521,9 @@ func choose(command: String) -> void:
 			world.pitch = 0.17
 			world.distance = 3.92
 		"jump":
+			if inside():
+				ui.say("Use the door to return to the street.")
+				return
 			if s.driving:
 				brake = 0.45
 			elif jump_time <= 0 and PlayerStats.stats.stamina>=8:
@@ -451,10 +532,19 @@ func choose(command: String) -> void:
 		"use": _use()
 		"job": _report(life.start_shift(arg))
 		"stop": _report(life.finish_stop())
+		"door":
+			if life.city and s.house and life.closest()=="home":
+				world.set_room(not inside())
+				_report("Welcome home. Use the PG flat button for options." if inside() else "Back outside.")
 		"ride":
+			if inside():
+				ui.say("Step outside to drive.")
+				return
 			if not s.driving and s.car and not world.can_enter(life.pos,1.25):
 				ui.say("Step onto the road to call your car.")
 			else:
+				jump_time = 0
+				brake = 0
 				_report(life.ride())
 		"cancel":
 			s.job = ""
@@ -472,6 +562,8 @@ func choose(command: String) -> void:
 		"older": ui.message_index += 1
 		"newer": ui.message_index -= 1
 		"fly":
+			if life.city:
+				return
 			var old: int = s.region
 			var msg := life.travel(int(arg))
 			if old != s.region:
@@ -497,7 +589,9 @@ func choose(command: String) -> void:
 func _recover() -> void:
 	if not in_game:
 		return
-	life.state.driving = false
+	life.park_car()
+	if inside():
+		world.set_room(false)
 	life.pos = life.point("clinic")
 	_report(life.interact("clinic","aid")+" Shift progress kept.")
 
@@ -512,6 +606,11 @@ func _process(delta: float) -> void:
 	if ui.page!="":
 		return
 	var state := life.state
+	if life.city:
+		life.district.update(life)
+		var site := life.closest()
+		if site!="" and not state.sector.visits.has(site):
+			state.sector.visits.append(site)
 	var dt := GameManager.simulation_step(delta)
 	PlayerStats.sprinting = false
 	var dir := Input.get_vector("move_left","move_right","move_forward","move_backward")
@@ -531,16 +630,29 @@ func _process(delta: float) -> void:
 	elif (running or Input.is_key_pressed(KEY_SHIFT)) and dir.length()>0.1 and PlayerStats.stats.stamina>1 and PlayerStats.stats.energy>10:
 		speed = WALK*1.65
 		PlayerStats.sprinting = true
-		PlayerStats.set_stat("stamina",PlayerStats.stats.stamina-dt*14)
+		PlayerStats.set_stat("stamina",PlayerStats.stats.stamina-dt*(19 if life.city and life.district.degrees(state.sector)>37 else 14))
 	elif PlayerStats.stats.stamina<=1:
 		running = false
-	var moved := world.move(dir,speed*dt)
+	if life.city:
+		var accel := 12.0 if state.driving else 23.0
+		velocity = velocity.move_toward(dir*speed,accel*dt) if speed>0 else Vector2.ZERO
+		speed = velocity.length()
+		dir = velocity.normalized()
+	if inside():
+		speed = minf(2.4,speed)
+	# Charge only actual movement. Even the final frame must fit the battery.
+	var distance := speed*dt
+	if state.driving:
+		distance = minf(distance,state.fuel/0.065)
+	var moved := world.move(dir,distance)
 	if state.driving:
 		state.miles += moved
 		state.fuel = maxf(0,state.fuel-moved*0.065)
-		if state.fuel<=0:
-			state.driving = false
-			ui.say("Battery empty. Walk to Motor works to recharge.")
+		if state.fuel<0.000001:
+			state.fuel = 0
+			life.park_car()
+			velocity = Vector2.ZERO
+			ui.say("Battery empty. Visit the garage to recharge.")
 	brake = maxf(0,brake-dt)
 	jump_time = maxf(0,jump_time-dt)
 	world.advance(dt,dir,1.5*sin(PI*jump_time/0.62))
@@ -636,3 +748,73 @@ func _use_photo(data: PackedByteArray) -> void:
 	draft.premium = ""
 	_back()
 	ui.say("Colors matched. Adjust the preview before saving.")
+
+func _quality() -> void:
+	get_viewport().scaling_3d_scale = [0.68,0.85,1.0][int(life.state.sector.quality)] if life.city and in_game else 1.0
+
+func _travel(dest: String) -> void:
+	if not life.city or not Noida.TITLES.has(dest):
+		return
+	var s := life.state
+	if s.job=="taxi":
+		ui.say("Drive your passenger or cancel the shift first.")
+		return
+	if life.closest()==dest:
+		ui.say("You are already here.")
+		return
+	if not world.can_enter(life.point(dest),0.42):
+		ui.say("This stop is blocked.")
+		return
+	if dest!="dispatch" and not Noida.essential(s.sector,5):
+		ui.say("Need 5 credits. Return to the Metro desk for free.")
+		return
+	s.driving = false
+	if inside():
+		world.set_room(false)
+	life.pos = life.point(dest)
+	world.last_position = life.pos
+	world.yaw = 0.28
+	world.pitch = 0.04
+	jump_time = 0
+	s.pin = ""
+	WorldTime.game_time_seconds += 600
+	world.advance(0,Vector2.ZERO,0)
+	_report("Arrived • "+life.title(dest))
+
+func _weather_request() -> void:
+	if not life.city or ui.page!="climate" or forecast:
+		return
+	if Time.get_ticks_msec()-weather_time<60000:
+		ui.say("Wait one minute before refreshing.")
+		return
+	weather_time = Time.get_ticks_msec()
+	forecast = HTTPRequest.new()
+	add_child(forecast)
+	forecast.timeout = 8
+	forecast.body_size_limit = 16384
+	forecast.max_redirects = 0
+	forecast.request_completed.connect(_observation.bind(forecast))
+	if forecast.request(Noida.WEATHER_URL)!=OK:
+		_observation(-1,0,[],PackedByteArray(),forecast)
+
+func _observation(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray,source: HTTPRequest) -> void:
+	if not forecast or source!=forecast:
+		return
+	forecast.queue_free()
+	forecast = null
+	if not in_game or not life.city:
+		return
+	var info := {}
+	if result==HTTPRequest.RESULT_SUCCESS and code==200:
+		var parsed := JSON.new()
+		if parsed.parse(body.get_string_from_utf8())==OK:
+			info = Noida.parse_observation(parsed.data)
+	if info.is_empty():
+		ui.say("Weather unavailable. Current mode kept.")
+		return
+	life.district.observed = info.weather
+	life.district.temperature = info.temperature
+	life.district.received = Time.get_ticks_msec()
+	life.state.sector.climate = 0
+	ui.say("Noida weather refreshed for 30 minutes.")
+	_save()

@@ -1,8 +1,100 @@
-# Project Earth • The First Crossing
+# Project Earth • Android release production record
 
-**LumineerCo | Production record 03 | 14 December 2026 | Stories alpha 0.3.0**
+**LumineerCo | Noida 0.4.1 alpha | 15 December 2026 | Base c7a96c0 plus the Noida 0.4.0 update**
 
-[Player guide](PLAYER-GUIDE.md) · [Detailed defect register](BUGS-AND-SOLUTIONS.md) · [Merchant work](gateway/README.md) · [Art sources](ART-CREDITS.md) · [Checksums](docs/SHA256SUMS)
+[Android player guide](PLAYER-GUIDE.md) · [Fixes and QA](BUGS-AND-SOLUTIONS.md) · [Release notes](docs/ANDROID-RELEASE.md) · [Asset credits](ART-CREDITS.md)
+
+## Current release
+
+The Android player build is the only custom download. Documentation stays in Git. The 0.4.0 notes below record the earlier multi-platform work. The current installer uses package `co.lumineer.projectearth.noida`, version code 5 and version name `0.4.1-alpha`. Keep the earlier app installed. Its signing key was unavailable, so progress remains in that app.
+
+| Step | Work | Evidence |
+|---|---|---|
+| 68 | Recover the existing code | Started from the published production commit. Applied the prior 44-file update. The previous APK matched its recorded checksum. Ran the original 1,454 journey checks and the resource and merchant suites. |
+| 69 | Review campaign rules | Traced both worlds through movement, passenger handoff, booking, property, jobs, earnings, weather, phone stories, local state and backup rotation. Existing tests had accepted walking a passenger between taxi stops. |
+| 70 | Reproduce before changing behaviour | Added negative cases for parked taxis, progression inconsistencies, cross-world recovery, sole staged copies, weather and duplicate dates. Observed 14 failed assertions in the first expanded run. |
+| 71 | Fix recovery | Validate the world before rotating the primary. Write new data separately, verify it on disk and protect any sole staged recovery copy. Restrict stored timestamps, lists, XP and campaign flags. |
+| 72 | Fix travel and controls | Reset interrupted taxi legs, clamp final EV movement to remaining charge and clear momentum on depletion. Cancel outstanding weather when the player selects a preset. Keep editor panels out of player builds. |
+| 73 | Make stories resumable | Add Pause story and Resume story. Keep branch, stop and serial across saves, clear pins on pause and prevent rewards while paused. |
+| 74 | Recheck | Rerun content, resource, journey and merchant checks with isolated data. Inspect rendered play in the Godot compatibility renderer. Keep actual Android hardware tests on the release checklist. |
+| 75 | Package | Pin Godot editor and release template hashes, use Android build tools 36.0.0 and Java 21, restore the compiled launcher alias and sign the non-debuggable export. Verify ARM64, permissions, package identity, ZIP alignment and key assets. |
+| 76 | Publish | The Android workflow runs on the production branch when its release file changes. It refuses to overwrite an existing release tag. It validates the project, signs a single APK, records its hash and certificate fingerprint in release notes and checks that there is exactly one custom asset. |
+| 77 | Support | A failed build stops before publication. For a bad published build, withdraw it, preserve logs and issue a new version after QA. Never advise removing an earlier installation before saves have been protected. |
+
+### Build from source
+
+Use Godot 4.7.2 with the matching Android release template installed, a JDK 21, Android SDK platform tools and build tools 36.0.0. Set **JAVA_HOME** and **ANDROID_HOME** to the corresponding directories. The Godot executable must be on the path or supplied in **GODOT**. From the checkout root on Linux run the following.
+
+```bash
+bash game-client/tools/verify.sh
+bash game-client/tools/build_android_alpha.sh "$PWD/out/ProjectEarth-Noida-0.4.1-arm64.apk"
+```
+
+The script requires an unused output path. The alpha workflow generates a one-time PKCS12 signing key in a private temporary directory and removes it on exit. **This prevents a guaranteed in-place update with a later build.** A separately managed build can supply PE_KEYSTORE and PE_KEY_PASSWORD outside the repository. Use a dedicated persistent release signer and a migration plan before any long-term distribution. Never commit credentials. Build timestamps and signatures make independent rebuilds differ in their byte hashes.
+
+The tag’s release page records the public APK checksum. Versioned SHA256SUMS files under docs refer to earlier distributions. The in-game UPI previews are inactive. The offline save is local and the optional weather request is player-initiated. Public deployment still needs real handset testing, accessibility review and operations sign-off.
+
+## 0.4.0 production history
+
+## Release 0.4.0 • Noida
+
+![The starting street beside Noida Electronic City](docs/noida/morning.jpg)
+
+**Release decision.** Suitable for supervised, non-commercial playtesting. A player can finish seven Noida milestones and continue in free roam. The older ferry campaign remains separately playable. This is a single-player district and four fictional islands. It is not an Earth-scale release. Full photorealism, exact individual likeness, populated interiors across the city and real transport operations remain outside this build.
+
+### Production sequence
+
+| Step | Owner | Work and verification |
+|---|---|---|
+| 50 | Product | Compared the production branch with the design goals for the district, characters, gameplay and operations. Prioritised the Noida Electronic City starting area. |
+| 51 | Engineering | Imported 0.3.0 with Godot 4.7.2, ran the baseline journey and recorded 1,038 checks. Preserved the four islands, existing controls, save migration and disabled checkout. |
+| 52 | R&D | Evaluated the specified origin, projection and district extent against an OpenStreetMap extract. Selected 1,770 × 1,410 m, approximately 2.496 km². Exported numeric geometry and attribution only. Removed source editor identities and free-form tags. |
+| 53 | Environment | Projected coordinates to UTM 43N, clipped and simplified paths, triangulated roofs, extruded walls at 3.2 m per floor and added façade glass, rough asphalt, lane paint and rainy surfaces. Batched mesh sections by 100 m cells. Indexed collision polygons in 32 m cells. |
+| 54 | Art | Built a separate station set, platform supports, three-car train, auto-rickshaw, market counters, signs, streetlights and trees. Aligned the set approximately to the station corridor. Rendered the four mapped rail fragments on the map. Rail animation is limited to a local straight track. |
+| 55 | Characters | Fitted two clothed MakeHuman-based meshes, Aman and Kavya. Added 78-joint rigs with breathing, eyelid, eye, jaw, wrist and finger movement as well as stride, turning and fatigue. Applied to default Noida players, Asha and selected neighbours. Other residents and the trail outfit use earlier rigs. Confirmed joint counts in the running scene. |
+| 56 | Simulation | Added a local India-time start, one-timescale active clock, 15-day months, 180-day years and 45-day seasons. Menus pause time. Travel, sleep and observations add explicit time. Heat changes sprint cost, rain affects EV speed and road appearance, winter mist limits visibility. Added step sounds and ramped acceleration. |
+| 57 | Weather | Added a manual refresh for fixed coordinates with timeout, response size and type checks, no redirects, a minute between refreshes and a 30-minute memory-only result. Used synthetic valid and malformed observations. No live forecast is required for progression. |
+| 58 | NPC design | Added eight local identities, schedules, work goals, daily balances and expenses, month-end obligations, mood and a five-day encounter history. Characters assigned to active stories use a distinct meeting point. Ordinary NPCs receive full animation near the player, roughly 15 and 5 updates per second at 8 and 20 m, then hide at 45 m. This saves animation work. Mesh simplification and full behaviour AI remain open. |
+| 59 | Writing | Connected the courier route, workshop pattern, housing, birdwatching, a phone story, the tech hub and station handover. Authored six additional three-stop stories with two branches each. The seed selects resident, finish, card order and bonus. Both routes use the same offline story engine. |
+| 60 | Systems | Implemented $5 local rides, a free trip back to work and a taxi restriction. Digit sequence resets on a wrong press and pays once. Added an owned room with bed, work desk, kitchen upgrade and furniture collisions. Persisted the exterior door as the safe reload point. |
+| 61 | Economy | Used game credits for jobs, property and purchases. Added limited aid for players out of funds. Record the outstanding balance, remaining restricted support and net earnings. A meal, lodging or local ride can use support. Recover at most half of eligible income up to spent aid. Offer one daily net $54 chai order after café ownership. No yield promise, bank access or cash conversion. |
+| 62 | Interface | Added a two-world start menu, GPS-free street map, full-area overview, local ride picker, city journal, neighbour list, workshop, controls for weather, compact HUD and graphics. The default preset is Balanced. Eco forces shadows off. |
+| 63 | Persistence | Migrated old island profiles from schema 2 and 3 to 4. Guarded slot 0 for islands and 1 for Noida, including staged and fallback reads. Checked calendar, city bounds, progress dependencies, contact arrays, aid balance, time scale and inventory. |
+| 64 | QA | Tested route access, circuit replay, finances, story routes, camera, interior movement, rain, menu bounds, malformed saves and two-way world switching. Inspected captured frames and corrected the pillar clearance, misplaced roadside props and test scene lifetime issues. Details are in the defect register. |
+| 65 | Build | Used the build commands below. The Android package remains co.lumineer.projectearth.stories with version code 4. Kept the 0.3 debug certificate, repaired launcher resource aliases, aligned and verified v2/v3 signing. Confirmed ARM64 and the offline district inside the APK. Internet permission supports the opt-in weather request. |
+| 66 | Platform QA | Ran staged files through clean import and verification. Captured a rendered Noida journey. Launched the Linux and local WebKitGTK exports with pointer input through character creation, the Metro desk and Courier selection. Confirmed the saved Linux job. Inspected the Windows PE and package files. A WebKit framebuffer diagnostic led to a web-only canvas setting and a fresh smoke run. |
+| 67 | Delivery | Packaged the player guide, asset credits and Godot notices with the desktop and web exports. Tested archive integrity, preserved [0.3.0 hashes](docs/SHA256SUMS-0.3.0) and recorded the distributed files’ [SHA-256 hashes](docs/SHA256SUMS-0.4.0). Reviewed the Git tree against the staged files. |
+
+### Reproduce the map
+
+The game loads the checked-in [map](game-client/sector/noida.json) locally. No map server, player coordinates or location permissions are needed. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The derived database can be downloaded and reused under that license. To regenerate with a suitable local OSM XML extract, install pyproj and Shapely in a separate Python environment and run `python3 game-client/tools/build_sector.py path/to/sector.osm`. Use WGS84 west 77.372, south 28.621, east 77.391, north 28.635. Keep raw XML outside the repository. If source data changes, repeat path tests, review counts and update checks only after inspection.
+
+| Field | Decision |
+|---|---|
+| Projection | EPSG 32643. Origin 28.6280 N, 77.3811 E. East positive X and south positive Z. Clip X −885…885 and Z −690…720 metres. |
+| Content | 613 building polygons, 349 highway sections including paths, four rail fragments, four green polygons. Of 613 heights, 28 used tagged floors and 585 used a game default. Widths are class estimates. |
+| Input limitations | Exteriors of closed ways only. Courtyard holes, complex relations, real storefront names, road grade and elevation surveys are absent. Some open land may correspond to unmapped or omitted buildings. The environment is for play only. |
+| Reproducible data | SHA-256 `5c9019fd09de7ac284871cff47b58be4eeef2f95da5dfe1f63cac92e5105ef64`. The map is a snapshot. There is no background download. |
+| Weather | [Open-Meteo](https://open-meteo.com/) sample only on request. The free endpoint is for non-commercial evaluation. Check [usage terms](https://open-meteo.com/en/terms) or use offline simulation before monetization. |
+
+### Scope decisions, player concerns and next gates
+
+| Concern from design or testing | Current safeguard | Release gate and owner |
+|---|---|---|
+| Players expect a faithful city and lifelike people | Describe the mapped area and invented sets. Provide in-engine screenshots. | Art to collect permitted reference material, validate landmarks in person, add body variation, improve skin and cloth, ground the feet on slopes and reduce crowd repetition. |
+| Phone heat, stutter or nausea | Reduced character updates, graphics controls, adjustable orbit, recenter and compact display. No persistent camera shake. | QA to run 30 minutes on a 4 GB Android handset, measure frame times, memory, heat, battery and resume. Goals are 30 fps, process under 1.8 GB and base download under 250 MB. Only file size was measured. |
+| Local stories become repetitive or mask the main route | Each world has six templates. Offer manual start, skip, auto-next toggle and City life progress. | Design to measure comprehension of the first shift, time to the first home, early exits and repeated story paths with consenting testers. Add Hindi localization and accessibility testing. |
+| Misleading realism in money or identity | Keep virtual credits separate. Leave real UPI, merchant settlements, trading for cash and payouts disabled. Never store a selfie. Two name changes per local profile. | Operations to review merchant ownership, customer support, refunds, dispute recovery, platform rules, privacy and applicable professional advice before any real sales. No real payment tests. |
+| Real names, location and external service requests | Resident names and stories are fictional. Only explicit weather refresh uses the public endpoint. The service can see the requester’s IP. | Privacy QA to inspect network requests on device, file picker permissions, cancellation and browser storage. Provide an offline-only build for sensitive deployments. |
+| A single neighbourhood cannot represent a planet | Keep the current map modest and local. Check extraction and route connectivity per region. | Engineering to prototype streaming and spatial origin changes, per-tile budgets, licensed additional regions, accessible interiors and reliable transit before expanding. Co-op and cloud recovery require separate architecture. |
+
+### Build and rollback
+
+Follow the commands under **Build, verify and recover** below with a new output directory. After the Web export, from game-client run `python3 tools/finalize_web.py ../out/web/index.html` to avoid retaining the WebGL drawing buffer. Change the final APK filename to `ProjectEarth-Noida-Android-arm64.apk`. Run the clean test suite from the repository root. For focused rendered QA set CAPTURE_DIR to an existing directory and launch `godot --path game-client --fixed-fps 60 -- --journey-test --sector-only --capture` in an editor build. This uses a temporary QA save directory. Use a dedicated OS profile for manual tests. Preserve the installed Stories app when upgrading. Back up profiles before replacing a build. A previous binary may reject schema 4. Restore the matching old save and binary together during rollback, and never share the private test key.
+
+## Earlier production record • Stories
+
+The following notes describe the historical versions and their original test evidence. The 0.4.0 decisions above supersede the older single-save, platform and feature descriptions.
 
 ## Release 0.3.0 • Stories
 
@@ -30,7 +122,7 @@
 | 46 | Integration | Ran the resource scanner, core, save, clock, content, campaign, merchant and new feature suites. Fixed numeric array comparisons, a method name collision and headless errors. Repeated validation until the log and exit checks passed. |
 | 47 | Platform builds | Exported Linux and Windows x64, a single-threaded Web build and Android ARM64 with Godot 4.7.2. Used a separate Android package and test signer so the previous install can remain in place. Corrected the themed icon resource path, aligned, re-signed and verified the APK. |
 | 48 | Playtest | Reviewed in-game captures. Exercised both exported Linux and local WebKitGTK with pointer and keyboard controls through character creation, Dispatch and the first courier objective. Read the Linux snapshot to confirm the selected model and job. The web host lacked audio output. |
-| 49 | Delivery | Updated the player guide, credits, issue register, merchant runbook and test instructions. Packaged notices, checked archive integrity and generated [SHA-256 fingerprints](docs/SHA256SUMS). Preserved [0.2.0 fingerprints](docs/SHA256SUMS-0.2.0). |
+| 49 | Delivery | Updated the player guide, credits, issue register, merchant runbook and test instructions. Packaged notices, checked archive integrity and generated [SHA-256 fingerprints](docs/SHA256SUMS-0.3.0). Preserved [0.2.0 fingerprints](docs/SHA256SUMS-0.2.0). |
 
 ### Build, verify and recover
 

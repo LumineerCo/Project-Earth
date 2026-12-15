@@ -65,3 +65,20 @@ for code in ("water_bottle", "bread", "milk"):
     require((DATA / "items" / f"{code}.tres").is_file(), f"Missing inventory resource {code}")
 
 print(f"CONTENT COMPLETE • {len(records)} JSON files • {len(places) * 4} service points")
+
+sector = json.loads((DATA.parent / 'sector' / 'noida.json').read_text(encoding='utf-8'))
+require(set(sector) == {'license','attribution','epsg','origin_lonlat','bbox','clip',
+                        'roads','rail','buildings','parks'}, "Unexpected map metadata")
+require(sector["epsg"] == 32643 and "OpenStreetMap" in sector["license"], "Map provenance")
+for layer, count in {"roads":349,"rail":4,"buildings":613,"parks":4}.items():
+    require(len(sector[layer]) == count, layer)
+    for feature in sector[layer]:
+        points = feature[1] if layer in ("roads", "buildings") else feature
+        if layer == "roads":
+            require(0 < feature[0] <= 16, "Road width")
+        if layer == "buildings":
+            require(0 <= feature[0] <= 30, "Storeys")
+        require(len(points) >= (3 if layer in ("parks","buildings") else 2), "Incomplete geometry")
+        for x, z in points:
+            require(-885 <= x <= 885 and -690 <= z <= 720, "Coordinates outside sector")
+print("SECTOR DATA COMPLETE • EPSG 32643 • clipped geometry and attribution")

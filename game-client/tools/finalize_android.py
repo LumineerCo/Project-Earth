@@ -1,4 +1,4 @@
-"""Finalize the ARM64 debug build with both compiled launcher resource paths."""
+"""Finalize the ARM64 test or release build with both compiled launcher resource paths."""
 import argparse
 import os
 from pathlib import Path
@@ -11,8 +11,12 @@ parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--template", type=Path, required=True)
 parser.add_argument("--build-tools", type=Path, required=True)
-parser.add_argument("--debug-keystore", type=Path, required=True)
+keys = parser.add_mutually_exclusive_group(required=True)
+keys.add_argument("--debug-keystore", type=Path)
+keys.add_argument("--keystore", type=Path, help="Release PKCS12, alias earth, password via PE_KEY_PASSWORD")
 args = parser.parse_args()
+if args.keystore and not os.environ.get("PE_KEY_PASSWORD"):
+    parser.error("Set PE_KEY_PASSWORD for the release keystore")
 if args.output.exists() or args.apk.resolve() == args.output.resolve():
     parser.error("Choose an unused output path")
 # Godot 4.7.2 moves the themed icon to icon.xml, leaving the other
@@ -35,8 +39,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 output.writestr(entry, apk.read(name))
             output.writestr(path, template.read(path))
     subprocess.run([align, "-P", "16", "4", source, aligned], check=True)
-    subprocess.run([signer, "sign", "--ks", args.debug_keystore, "--ks-pass",
-                    "env:PE_DEBUG_PASSWORD", "--ks-key-alias", "androiddebugkey",
+    subprocess.run([signer, "sign", "--ks", args.keystore or args.debug_keystore, "--ks-pass",
+                    "env:PE_KEY_PASSWORD" if args.keystore else "env:PE_DEBUG_PASSWORD",
+                    "--ks-key-alias", "earth" if args.keystore else "androiddebugkey",
                     "--v4-signing-enabled", "false", "--out", args.output, aligned],
                    env={**os.environ, "PE_DEBUG_PASSWORD": "android"}, check=True)
     subprocess.run([signer, "verify", "--verbose", args.output], check=True)
@@ -45,4 +50,25 @@ with tempfile.TemporaryDirectory() as tmp:
                             check=True, text=True, capture_output=True)
     if result.stderr or "native-code: 'arm64-v8a'" not in result.stdout:
         raise SystemExit(result.stderr or "Unexpected architecture")
+    if args.keystore:
+        for value in ["name='co.lumineer.projectearth.noida'", "versionCode='5'", "versionName='0.4.1-alpha'"]:
+            if value not in result.stdout.splitlines()[0]:
+                raise SystemExit("Unexpected package or version")
+        if "application-debuggable" in result.stdout:
+            raise SystemExit("Debug build rejected")
+        permissions = [s for s in result.stdout.splitlines() if s.startswith("uses-permission")]
+        if permissions != ["uses-permission: name='android.permission.INTERNET'"]:
+            raise SystemExit("Unexpected Android permission list: " + repr(permissions))
+        with zipfile.ZipFile(args.output) as signed:
+            names = signed.namelist()
+            if signed.testzip() is not None or len(names) != len(set(names)):
+                raise SystemExit("APK integrity check failed")
+            if signed.read("assets/sector/noida.json") != (Path(__file__).resolve().parents[1]/"sector/noida.json").read_bytes():
+                raise SystemExit("Wrong offline district")
+            if any(name.startswith(("assets/tests/", "assets/tools/", "assets/docs/"))
+                   or name.endswith((".p12",".jks",".keystore",".pem")) for name in names):
+                raise SystemExit("Non-player files inside APK")
+            for scene in ["Aman", "Kavya", "Auto", "Ferry", "Solstice"]:
+                if not any(name.startswith("assets/.godot/imported/" + scene + ".glb-") and name.endswith(".scn") for name in names):
+                    raise SystemExit("Missing 3D scene: " + scene)
     print(result.stdout.splitlines()[0])

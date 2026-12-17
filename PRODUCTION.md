@@ -4,6 +4,20 @@
 
 [Android player guide](PLAYER-GUIDE.md) · [Fixes and QA](BUGS-AND-SOLUTIONS.md) · [Release notes](docs/ANDROID-RELEASE.md) · [Asset credits](ART-CREDITS.md)
 
+## World upgrade · P00 · 17 December 2026
+
+[Playable reference and reproduction instructions](qa/p00/README.md) · [Original plan decisions](qa/p00/PLAN-CROSSWALK.md)
+
+| Step | Work | Result |
+|---|---|---|
+| 82 | Check the frozen source and public APK | The game and gateway matched the release tag. Package, checksum, signer and alignment passed. |
+| 83 | Repeat the original tests | Clean Godot 4.7.2 import, 114 resources, 1,515 gameplay checks and five merchant tests passed. |
+| 84 | Record both campaigns | Captured ten synthetic saves, 157 route events and nine 800 × 450 frames. All ten saves reopened and round-tripped. |
+| 85 | Check interrupted writes | All 24 simulated layouts selected the expected save or safely rejected unreadable data. |
+| 86 | Review the handoff | Assigned review roles and decisions to 64 planning files. P01 can begin with the frozen saves. Device testing and signing continuity remain open. |
+
+This branch adds test tools and documentation. The game, installer and release workflow remain unchanged.
+
 ## Current release
 
 The Android player build is the only custom download. Documentation stays in Git. The 0.4.0 notes below record the earlier multi-platform work. The current installer uses package `co.lumineer.projectearth.noida`, version code 5 and version name `0.4.1-alpha`. Keep the earlier app installed. Its signing key was unavailable, so progress remains in that app.

@@ -10,7 +10,7 @@ config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.06, 0.16, 0.21, 1)
 boot_splash/show_image=false
 config/description="Noida and The First Crossing • A district and four islands."
-config/version="0.4.1-alpha"
+config/version="0.5.0-p01"
 run/main_scene="res://scenes/boot/Boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
@@ -114,6 +114,7 @@ toggle_debug={
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/msaa_3d.web=0
 anti_aliasing/quality/msaa_3d.mobile=0

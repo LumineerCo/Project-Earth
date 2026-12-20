@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if result.stderr or "native-code: 'arm64-v8a'" not in result.stdout:
         raise SystemExit(result.stderr or "Unexpected architecture")
     if args.keystore:
-        for value in ["name='co.lumineer.projectearth.noida'", "versionCode='5'", "versionName='0.4.1-alpha'"]:
+        for value in ["name='co.lumineer.projectearth.p01'", "versionCode='6'", "versionName='0.5.0-p01'"]:
             if value not in result.stdout.splitlines()[0]:
                 raise SystemExit("Unexpected package or version")
         if "application-debuggable" in result.stdout:

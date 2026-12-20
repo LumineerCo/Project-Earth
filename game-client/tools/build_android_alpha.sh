@@ -33,7 +33,7 @@ if [[ -z "${PE_KEYSTORE:-}" ]]; then
     PE_KEYSTORE="$work/alpha.p12"
     "$jdk/bin/keytool" -genkeypair -storetype PKCS12 -keystore "$PE_KEYSTORE" \
       -storepass:env PE_KEY_PASSWORD -keypass:env PE_KEY_PASSWORD -alias earth \
-      -dname "CN=Project Earth Noida Alpha 0.4.1,O=LumineerCo,C=IN" \
+      -dname "CN=Project Earth P01 Test,O=LumineerCo,C=IN" \
       -validity 3650 -keyalg RSA -keysize 3072 -noprompt
 fi
 python3 tools/finalize_android.py "$work/game.apk" "$work/signed.apk" \

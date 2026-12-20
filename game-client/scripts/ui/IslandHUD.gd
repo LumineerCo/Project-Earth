@@ -131,8 +131,7 @@ func _draw() -> void:
 		game.editor.position = center+Vector2(-280,-181)
 	if page == "title":
 		_title()
-		return
-	if page == "":
+	elif page == "":
 		if game.clean_view:
 			return
 		_hud()
@@ -159,13 +158,14 @@ func _title() -> void:
 	label(Vector2(x+32,y+244),"EARTH",96,WHITE)
 	label(Vector2(x+41,y+293),"NOIDA   /   SECTOR 63",23,GOLD)
 	var keep: bool = game.has_save
-	button(Rect2(x+40,y+318,444,60),"Continue Noida" if game.has_sector else "Explore Noida","metro_continue" if game.has_sector else "metro_new",true)
-	button(Rect2(x+40,y+387,444,54),"Continue islands" if keep else "Explore the islands","continue" if keep else "new")
+	button(Rect2(x+40,y+318,444,60),"Review Noida save" if game.slots[1].files and (not game.has_sector or game.slots[1].recover) else ("Continue Noida" if game.has_sector else "Explore Noida"),"metro_continue" if game.has_sector else "metro_new",true)
+	button(Rect2(x+40,y+387,444,54),"Review island save" if game.slots[0].files and (not keep or game.slots[0].recover) else ("Continue islands" if keep else "Explore the islands"),"continue" if keep else "new")
 	button(Rect2(x+40,y+450,216,50),"New game" if keep or game.has_sector else "Credits","replay" if keep or game.has_sector else "credits")
 	button(Rect2(x+268,y+450,216,50),"How to play","guide")
-	label(Vector2(x+41,y+528),"0.4.1    /    Map © OpenStreetMap contributors • ODbL",16,SOFT)
+	button(Rect2(x+310,y+25,174,50),"Backups","backup_menu")
+	label(Vector2(x+41,y+528),"0.5 P01   /    Map © OpenStreetMap contributors • ODbL",16,SOFT)
 	if game.save_problem:
-		label(Vector2(x+40,y+574),"Unreadable save. Start fresh or restore a copy.",18,WHITE)
+		label(Vector2(x+40,y+574),"Check Backups before starting a new game.",18,WHITE)
 
 func minimap(rect: Rect2, big: bool) -> void:
 	panel(rect,SEA,16)
@@ -279,6 +279,40 @@ func _dialog() -> void:
 	var s := life.state
 	var place := life.closest()
 	match page:
+		"backup_menu":
+			frame("Backups","Choose a world. The other save stays separate.")
+			for slot in [1,0]:
+				var row: Dictionary = game.slots[slot]
+				var status := "Ready" if row.saved else "Empty"
+				if row.files and not row.saved:
+					status = "Locked" if row.lock!="" else "Needs attention"
+				elif row.recover:
+					status = "Recovery available"
+				option(("Noida" if slot else "Islands")+"   •   "+status,"backups/"+str(slot),true)
+			paragraph("Export a copy before changing phones. Files contain your profile and game progress. Keep them private.")
+		"backups":
+			var slot: int = game.backup_slot
+			var row: Dictionary = game.slots[slot]
+			frame("Noida backups" if slot else "Island backups","Slot %d   •   Offline storage" % slot)
+			paragraph(row.summary)
+			if row.lock=="":
+				if row.saved:
+					option("Continue from recovery copy" if row.recover else "Continue journey","metro_continue" if slot else "continue",true)
+					option("Export a private copy","export_backup")
+				option("Choose a backup to restore","import_backup")
+				if row.backup:
+					option("Review previous checkpoint","prior_backup")
+				if row.files and not row.saved:
+					option("Start over…","metro_confirm" if slot else "confirm")
+			else:
+				paragraph("Your files were kept. Use a compatible version before saving or restoring this world.")
+			option("Copy diagnostic code","save_diagnostic")
+		"restore":
+			frame("Restore this save?","Only the selected world will change.")
+			paragraph("Selected file   •   Format %d\n%s" % [game.backup_preview.version,game.backup_preview.summary])
+			paragraph("Current slot\n"+game.slots[game.backup_slot].summary)
+			option("Cancel and keep current save","back")
+			option("Restore selected file","apply_backup",true)
 		"replay":
 			frame("New game","Each world has a separate save.")
 			option("Start Noida again" if game.has_sector else "Start Noida","metro_confirm" if game.has_sector else "metro_new")
@@ -299,7 +333,7 @@ func _dialog() -> void:
 			paragraph("Buy food at the market. The clinic is free. Use your phone to cancel a shift. Your progress saves after actions and every 30 seconds.")
 			option("Got it","back",true)
 		"credits":
-			frame("Project Earth","Noida + The First Crossing   /   0.4.1")
+			frame("Project Earth","Noida + The First Crossing   /   0.5.0 P01")
 			paragraph("A LumineerCo game made with Godot. Characters from MakeHuman. Surfaces and sky from Poly Haven. Fox from the Khronos sample collection. See notices for attribution.")
 			paragraph("Noida map © OpenStreetMap contributors, ODbL 1.0\nopenstreetmap.org/copyright\nOptional weather by Open-Meteo.com • CC BY 4.0")
 			option("Godot license","license")

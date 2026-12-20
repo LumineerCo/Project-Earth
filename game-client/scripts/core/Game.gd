@@ -37,6 +37,10 @@ var draft := {}
 var alias_text := ""
 var editor := LineEdit.new()
 var picker: FileDialog
+var transfer: FileDialog
+var slots := []
+var backup_slot := 0
+var backup_preview := {}
 var photo_callback: JavaScriptObject
 var sku := ""
 var selected := ""
@@ -83,9 +87,7 @@ func _show_title() -> void:
 		forecast.cancel_request()
 		forecast.queue_free()
 		forecast = null
-	has_sector = SaveManager.has_save(1)
-	has_save = SaveManager.has_save(0)
-	save_problem = (not has_save and SaveManager.has_files(0)) or (not has_sector and SaveManager.has_files(1))
+	_refresh_saves()
 	life.begin(true)
 	_rebuild()
 	menus.clear()
@@ -114,16 +116,26 @@ func _rebuild() -> void:
 func _start(resume: bool) -> void:
 	if resume:
 		if not SaveManager.load_game(1 if pending_city else 0):
-			ui.say("Could not load the journey.")
+			ui.say(SaveManager.last_error)
 			return
 		life.data = JSON.parse_string(FileAccess.get_file_as_string(IslandLife.FILE))
 		if life.city:
 			life.data.residents = Noida.LOCALS.duplicate()
 			life.district = Noida.new()
 	else:
+		var slot := 1 if pending_city else 0
+		var info := SaveManager.describe(slot)
+		if info.lock!="" or (info.files and not ("confirm" in menus or "metro_confirm" in menus)):
+			ui.say(info.lock if info.lock!="" else "Review this save in Backups first.")
+			return
 		life.begin(pending_city)
 		GameManager.player_data.name = alias_text
 		life.state.plus = draft.duplicate(true)
+		if not SaveManager.start_replacement(slot):
+			ui.say(SaveManager.last_error)
+			return
+		has_sector = has_sector or pending_city
+		has_save = has_save or not pending_city
 	in_game = true
 	_rebuild()
 	_close()
@@ -131,7 +143,6 @@ func _start(resume: bool) -> void:
 		ui.say("Recovered previous checkpoint." if SaveManager.recovered else "Welcome back to "+life.region.name)
 	else:
 		ui.say("Talk to Asha at the Metro desk. Tap the gold button." if life.city else "Meet Mira at Dispatch. Press E or tap Dispatch.")
-		_save()
 
 func _page(next: String) -> void:
 	if not is_instance_valid(world):
@@ -181,6 +192,12 @@ func _close() -> void:
 	_page("")
 
 func _back() -> void:
+	if transfer:
+		_cancel_transfer()
+		return
+	if ui.page=="restore":
+		SaveManager.cancel_preview()
+		backup_preview = {}
 	if ui.page == "title":
 		return
 	if ui.page == "":
@@ -193,7 +210,7 @@ func _save() -> bool:
 		return false
 	autosave = 0
 	if not SaveManager.save_game(1 if life.city else 0):
-		ui.say("Save failed. Keep playing and retry from Pause.")
+		ui.say(SaveManager.last_error)
 		return false
 	if life.city:
 		has_sector = true
@@ -221,7 +238,7 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_node_ready() or not world or DebugConsole.is_open():
 		return
-	if picker and picker.visible:
+	if transfer or (picker and picker.visible):
 		return
 	if editor.visible and event is InputEventKey and editor.has_focus() and event.keycode!=KEY_ESCAPE:
 		return
@@ -349,6 +366,21 @@ func choose(command: String) -> void:
 	var arg := command.get_slice("/",1)
 	var s := life.state
 	match key:
+		"backup_menu":
+			_refresh_saves()
+			_push("backup_menu")
+		"backups": _review(int(arg))
+		"export_backup": _pick_backup(true)
+		"import_backup": _pick_backup(false)
+		"prior_backup": _preview_file(SaveManager._slot_path(backup_slot)+".bak")
+		"apply_backup": _confirm_file()
+		"save_diagnostic":
+			var info: Dictionary = slots[backup_slot]
+			var status := "LOCK" if info.lock!="" else ("RECOVER" if info.recover else ("OK" if info.saved else ("INVALID" if info.files else "EMPTY")))
+			var code := "PE-%s-S%d-%s" % [GameManager.game_version,backup_slot,status]
+			if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				DisplayServer.clipboard_set(code)
+			ui.say(code)
 		"notices":
 			ui.load_notices()
 			_push("notices")
@@ -361,6 +393,11 @@ func choose(command: String) -> void:
 			_push(key)
 		"new","metro_new","edit":
 			pending_city = key=="metro_new" or (key=="edit" and life.city)
+			if key!="edit":
+				var slot := 1 if pending_city else 0
+				if slots[slot].lock!="" or (slots[slot].files and ui.page!=("metro_confirm" if slot else "confirm")):
+					_review(slot)
+					return
 			world.city_preview = pending_city
 			draft = s.plus.duplicate(true)
 			alias_text = GameManager.player_data.name
@@ -459,6 +496,10 @@ func choose(command: String) -> void:
 
 		"continue","metro_continue":
 			pending_city = key=="metro_continue"
+			var slot := 1 if pending_city else 0
+			if ui.page=="title" and slots[slot].recover:
+				_review(slot)
+				return
 			_start(true)
 		"replay","metro_confirm","city","routes","climate","locals":
 			_push(key)
@@ -818,3 +859,68 @@ func _observation(result: int,code: int,_headers: PackedStringArray,body: Packed
 	life.state.sector.climate = 0
 	ui.say("Noida weather refreshed for 30 minutes.")
 	_save()
+
+func _refresh_saves() -> void:
+	slots = [SaveManager.describe(0),SaveManager.describe(1)]
+	has_save = slots[0].saved
+	has_sector = slots[1].saved
+	save_problem = false
+	for item in slots:
+		if item.files and not item.saved:
+			save_problem = true
+
+func _review(slot: int) -> void:
+	if in_game or slot not in [0,1]:
+		return
+	SaveManager.cancel_preview()
+	_refresh_saves()
+	backup_slot = slot
+	_push("backups")
+
+func _pick_backup(writing: bool) -> void:
+	if in_game or ui.page!="backups" or transfer or slots[backup_slot].lock!="":
+		return
+	transfer = FileDialog.new()
+	transfer.access = FileDialog.ACCESS_FILESYSTEM
+	transfer.file_mode = FileDialog.FILE_MODE_SAVE_FILE if writing else FileDialog.FILE_MODE_OPEN_FILE
+	transfer.use_native_dialog = true
+	transfer.filters = PackedStringArray(["*.json ; Project Earth backup ; application/json"])
+	transfer.title = "Save a private copy" if writing else "Choose a Project Earth backup"
+	add_child(transfer)
+	if writing:
+		var world_id := "Noida" if backup_slot==1 else "Islands"
+		transfer.current_file = "Earth-%s-%d.json" % [world_id,int(Time.get_unix_time_from_system())]
+	transfer.file_selected.connect(_picked_backup.bind(writing,backup_slot))
+	transfer.canceled.connect(_cancel_transfer)
+	transfer.popup_centered_ratio(0.88)
+
+func _cancel_transfer() -> void:
+	if transfer:
+		transfer.queue_free()
+		transfer = null
+
+func _picked_backup(path: String, writing: bool, slot: int) -> void:
+	_cancel_transfer()
+	if in_game or ui.page!="backups" or slot!=backup_slot:
+		return
+	if writing:
+		ui.say("Backup checked. Keep it private." if SaveManager.export_copy(slot,path) else SaveManager.last_error)
+	else:
+		_preview_file(path)
+
+func _preview_file(path: String) -> void:
+	if in_game or ui.page!="backups":
+		return
+	backup_preview = SaveManager.preview(backup_slot,path)
+	if backup_preview.is_empty():
+		ui.say(SaveManager.last_error)
+	else:
+		_push("restore")
+
+func _confirm_file() -> void:
+	if in_game or ui.page!="restore" or backup_preview.is_empty():
+		return
+	var ok := SaveManager.confirm_restore(backup_slot)
+	_refresh_saves()
+	_back()
+	ui.say("Restored. Use Continue when ready." if ok else SaveManager.last_error)

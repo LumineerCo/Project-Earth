@@ -1,6 +1,14 @@
 # Project Earth · Noida
 
-**LumineerCo | Android alpha 0.4.1 | Godot 4.7.2 | 15 December 2026**
+**LumineerCo · P01 save recovery · Android test 0.5.0-p01 · 21 December 2026**
+
+P01 adds a **Backups** button on the title screen. Export a private copy, check the progress in a selected file, restore the previous checkpoint or review a damaged save. The test app installs separately from Noida 0.4.1. Keep the previous app installed. Its private files cannot be transferred automatically.
+
+[Player guide](PLAYER-GUIDE.md) · [Production log](PRODUCTION.md) · [Save format and tests](qa/p01/README.md) · [Test APK verification](qa/p01/SIGNING.md)
+
+## Published reference · 0.4.1
+
+The link below opens the earlier release. P01 is a separate test build.
 
 **[Download Project Earth for Android ARM64](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk)** · [Release notes and SHA-256](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha)
 

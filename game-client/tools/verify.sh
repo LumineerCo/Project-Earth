@@ -28,6 +28,11 @@ python3 -B ../gateway/test_merchant.py
 run_engine import --import
 run_engine scan tests/Scan.tscn
 grep -Eq 'SCAN COMPLETE .* 0 failures' "$qa_dir/scan.log"
+run_engine cuts tests/Recovery.tscn --quit-after 120 -- --cut
+run_engine recovery tests/Recovery.tscn --quit-after 120
+for phase in cuts recovery; do
+    grep -Eq 'RECOVERY COMPLETE .* 0 failed' "$qa_dir/$phase.log"
+done
 run_engine story --fixed-fps 60 --quit-after 500 -- --journey-test
 grep -Eq 'JOURNEY COMPLETE .* 0 failed' "$qa_dir/story.log"
 echo "Project Earth validation passed."

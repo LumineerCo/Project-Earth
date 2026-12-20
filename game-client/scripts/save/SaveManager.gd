@@ -1,6 +1,6 @@
 ## SaveManager.gd
 ## Versioned local snapshots with validation, staging and one recovery generation.
-## Stage 4.12
+## Stage 4.12 · P01 migration and backup recovery
 extends Node
 
 signal save_completed(slot: int)
@@ -9,7 +9,12 @@ signal save_failed(slot: int, reason: String)
 
 const SAVE_DIR := "user://saves/"
 const MAX_SLOTS := 10
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
+const Facts := preload("res://scripts/save/SaveFacts.gd")
+var test_stop := ""
+var test_capacity := -1
+var last_error := ""
+var _preview := {}
 const MAX_BYTES := 2097152
 var recovered := false
 var directory := SAVE_DIR
@@ -21,7 +26,7 @@ func _slot_path(slot: int) -> String:
 	return directory.path_join("slot_%02d.json" % slot)
 
 func _snapshot() -> Dictionary:
-	return {
+	var data := {
 		"save_version": SAVE_VERSION, "game_version": GameManager.game_version,
 		"timestamp": Time.get_unix_time_from_system(), "world_seed": GameManager.world_seed,
 		"player_data": GameManager.player_data, "player_stats": PlayerStats.serialize(),
@@ -29,6 +34,10 @@ func _snapshot() -> Dictionary:
 		"inventory_system": InventorySystem.serialize(), "phone": PhoneSystem.serialize(),
 		"shops": ShopManager.serialize()
 	}
+
+	if _valid_core(data):
+		data.progress = Facts.record(data.player_data,0,Crypto.new().generate_random_bytes(16).hex_encode())
+	return data
 
 func _matches(obj: Variant, example: Variant) -> bool:
 	if example is float or example is int:
@@ -42,6 +51,9 @@ func _matches(obj: Variant, example: Variant) -> bool:
 	return true
 
 func _valid(data: Dictionary) -> bool:
+	return _valid_core(data) and Facts.valid(data)
+
+func _valid_core(data: Dictionary) -> bool:
 	if data.get("save_version") != SAVE_VERSION:
 		return false
 	if not _matches(data, {
@@ -202,88 +214,298 @@ func _valid(data: Dictionary) -> bool:
 			return false
 	return true
 
-func _read(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
+func _pack(data: Dictionary) -> String:
+	var body := JSON.stringify(data,"",true,true)
+	return JSON.stringify({"body":body,"digest":body.sha256_text()})
+
+# The save envelope is untrusted, including files selected through the OS picker.
+# Parsing and migration operate on a local value. No autoload is restored here.
+func _inspect(path: String) -> Dictionary:
 	var file := FileAccess.open(path,FileAccess.READ)
-	if not file or file.get_length()>MAX_BYTES:
-		return {}
+	if not file:
+		return {"lock":"Cannot read this file. Check access and retry."}
+	var size := file.get_length()
+	if size > MAX_BYTES:
+		return {"lock":"Save exceeds 2 MiB. Kept without changes."}
+	var bytes := file.get_buffer(MAX_BYTES+1 if size<=0 else size)
+	file.close()
+	if bytes.size()>MAX_BYTES or (size>0 and bytes.size()!=size):
+		return {"lock":"Cannot read the complete file. Keep your original."}
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK or not _matches(json.data,{"body":"","digest":""}):
+	if bytes.is_empty() or json.parse(bytes.get_string_from_utf8())!=OK:
+		return {}
+	if not _matches(json.data,{"body":"","digest":""}):
 		return {}
 	var body: String = json.data.body
-	if body.sha256_text() != json.data.digest or json.parse(body) != OK:
-		return {}
-	if not json.data is Dictionary:
+	if body.sha256_text()!=json.data.digest or json.parse(body)!=OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
-	if data.get("save_version")==2 and _matches(data,{"player_data":{"life":{}}}):
-		data.player_data.life.plus = IslandExtras.DEFAULT.duplicate(true)
+	var version = data.get("save_version")
+	if not _matches(version,0):
+		return {}
+	if version>SAVE_VERSION:
+		return {"lock":"Newer save. Update the game to open it."}
+	if version<2:
+		return {"lock":"Unsupported save format. Original kept."}
+	if not _matches(data,{"player_data":{"life":{}}}):
+		return {}
+	var s: Dictionary = data.player_data.life
+	if version in [2,3] and s.has("sector"):
+		return {}
+	if version==2:
+		s.plus = IslandExtras.DEFAULT.duplicate(true)
+	if version < SAVE_VERSION:
 		data.save_version = SAVE_VERSION
-	if data.get("save_version")==3 and _matches(data,{"player_data":{"life":{}}}) and not data.player_data.life.has("sector"):
-		data.save_version = SAVE_VERSION
-	return data if _valid(data) else {}
+		if not _valid_core(data):
+			return {}
+		data.progress = Facts.record(data.player_data,0,body.sha256_text().left(32))
+	elif data.get("progress") is Dictionary:
+		var revision = data.progress.get("map_revision")
+		if _matches(revision,0) and revision>Facts.REVISION:
+			return {"lock":"Newer map data. Update the game to open it."}
+	if not _valid(data):
+		return {}
+	return {"data":data,"version":int(version)}
+
+func _read(path: String) -> Dictionary:
+	return _inspect(path).get("data",{})
+
+func _fits(slot: int, data: Dictionary) -> bool:
+	return not data.is_empty() and (slot>1 or data.progress.world_id==Facts.world(slot))
 
 func _candidate(slot: int,path: String) -> Dictionary:
 	var data := _read(path)
-	if not data.is_empty() and slot in [0,1] and data.player_data.life.has("sector")!=(slot==1):
-		return {}
-	return data
+	return data if _fits(slot,data) else {}
+
+func _scan(slot: int) -> Dictionary:
+	var result := {"data":{},"suffix":"","lock":"","files":false,"bad":[],"generation":0}
+	if slot<0 or slot>=MAX_SLOTS:
+		result.lock = "Invalid save slot."
+		return result
+	for suffix in ["",".tmp",".bak",".pending"]:
+		var path: String = _slot_path(slot)+suffix
+		if not FileAccess.file_exists(path):
+			continue
+		result.files = true
+		var row := _inspect(path)
+		if row.has("lock"):
+			result.lock = row.lock
+			result.data = {}
+			return result
+		# Pending writes are never committed, even when they parse.
+		if suffix==".pending":
+			if result.data.is_empty():
+				result.bad.append(suffix)
+			continue
+		var data: Dictionary = row.get("data",{})
+		if not _fits(slot,data):
+			result.bad.append(suffix)
+			continue
+		var number := int(data.progress.generation)
+		result.generation = maxi(result.generation,number)
+		# A verified stage may win only when the primary disappeared.
+		# Between committed copies, prefer a strictly newer generation.
+		if result.data.is_empty() or (suffix==".bak" and number>result.data.progress.generation):
+			result.data = data
+			result.suffix = suffix
+	return result
 
 func _best(slot: int) -> Dictionary:
-	if slot < 0 or slot >= MAX_SLOTS:
-		return {}
-	var path := _slot_path(slot)
-	for suffix in ["",".tmp",".bak"]:
-		var data := _candidate(slot,path+suffix)
-		if not data.is_empty():
-			return data
-	return {}
+	return _scan(slot).data
 
 func has_files(slot: int) -> bool:
-	for suffix in ["",".tmp",".bak"]:
+	for suffix in ["",".tmp",".bak",".pending"]:
 		if FileAccess.file_exists(_slot_path(slot)+suffix):
 			return true
 	return false
 
 func _fail(slot: int, reason: String) -> bool:
+	last_error = reason
 	save_failed.emit(slot,reason)
 	return false
 
-func save_game(slot: int = 0) -> bool:
-	if slot<0 or slot>=MAX_SLOTS or not GameManager.player_data.has("life") or (slot in [0,1] and GameManager.player_data.life.has("sector")!=(slot==1)):
-		return _fail(slot,"No active campaign or invalid slot")
-	var path := _slot_path(slot)
-	var tmp := path+".tmp"
-	# Never truncate a recovery candidate to stage its replacement.
-	var pending := path+".pending"
-	var body := JSON.stringify(_snapshot(),"",true,true)
-	var file := FileAccess.open(pending,FileAccess.WRITE)
+func _write(path: String, text: String, midway := "") -> bool:
+	var bytes := text.to_utf8_buffer()
+	if bytes.size()>MAX_BYTES or bytes.is_empty():
+		return false
+	var file := FileAccess.open(path,FileAccess.WRITE)
 	if not file:
-		return _fail(slot,"Cannot stage file")
-	file.store_string(JSON.stringify({"body":body,"digest":body.sha256_text()}))
+		return false
+	var partial := midway!="" and _stop(midway)
+	var limit := bytes.size()/2 if partial else bytes.size()
+	if OS.has_feature("editor") and test_capacity>=0:
+		limit = mini(limit,test_capacity)
+	var ok := file.store_buffer(bytes.slice(0,limit))
+	file.flush()
+	ok = ok and file.get_error()==OK
 	file.close()
-	if _candidate(slot,pending).is_empty():
-		DirAccess.remove_absolute(pending)
-		return _fail(slot,"Staged snapshot failed validation")
-	var primary_ok := not _candidate(slot,path).is_empty()
-	if not primary_ok and not _candidate(slot,tmp).is_empty():
-		if DirAccess.rename_absolute(tmp,path+".bak")!=OK:
-			return _fail(slot,"Cannot protect recovered file")
+	if partial or not ok:
+		return false
+	var check := FileAccess.open(path,FileAccess.READ)
+	if not check or check.get_length()>MAX_BYTES:
+		return false
+	var actual := check.get_buffer(bytes.size()+1)
+	check.close()
+	return actual==bytes
+
+func _stop(point: String) -> bool:
+	return OS.has_feature("editor") and test_stop==point
+
+func _archive_bad(path: String, bad: Array) -> bool:
+	for suffix in bad:
+		var source: String = path+suffix
+		var fingerprint := FileAccess.get_sha256(source)
+		if fingerprint=="":
+			return false
+		var archive := path+".rejected-"+fingerprint
+		if FileAccess.file_exists(archive) and FileAccess.get_sha256(archive)==fingerprint:
+			continue
+		if DirAccess.copy_absolute(source,archive)!=OK or FileAccess.get_sha256(archive)!=fingerprint:
+			return false
+	return true
+
+func save_game(slot: int = 0) -> bool:
+	if slot<0 or slot>=MAX_SLOTS or not GameManager.player_data.has("life"):
+		return _fail(slot,"No active journey.")
+	return _commit(slot,_snapshot())
+
+func _commit(slot: int, source: Dictionary, replace := false) -> bool:
+	last_error = ""
+	var scan := _scan(slot)
+	if scan.lock!="":
+		return _fail(slot,scan.lock)
+	if scan.files and scan.data.is_empty() and not replace:
+		return _fail(slot,"No readable save. Review it under Backups first.")
+	if not _valid(source) or not _fits(slot,source):
+		return _fail(slot,"Invalid data or wrong campaign. Original kept.")
+	var draft := source.duplicate(true)
+	draft.progress = Facts.record(draft.player_data,scan.generation+1,Crypto.new().generate_random_bytes(16).hex_encode())
+	var payload := _pack(draft)
+	if payload.to_utf8_buffer().size()>MAX_BYTES or not _valid(draft):
+		return _fail(slot,"Cannot store this checkpoint. Original kept.")
+	var path := _slot_path(slot)
+	var delta := path+".regions"
+	var pending := path+".pending"
+	var tmp := path+".tmp"
+	var backup := path+".bak"
+	if _stop("before_write") or not _archive_bad(path,scan.bad):
+		return _fail(slot,"Cannot keep the prior copy. Check free space.")
+	# Each region is inside one self-contained generation. No live snapshot
+	# ever references this scratch file, so partial regions cannot leak.
+	var regions := JSON.stringify(draft.progress.regions,"",true,true)
+	if not _write(delta,regions,"mid_delta") or _stop("delta_verified"):
+		return _fail(slot,"Cannot stage region data. Check free space.")
+	if not _write(pending,payload,"mid_snapshot"):
+		return _fail(slot,"Cannot write the save. Check free space.")
+	var verified := _candidate(slot,pending)
+	if verified.is_empty() or verified.progress.checkpoint_id!=draft.progress.checkpoint_id or _stop("snapshot_verified"):
+		return _fail(slot,"Checkpoint verification failed. Original kept.")
+	if scan.suffix==".tmp" and DirAccess.rename_absolute(tmp,backup)!=OK:
+		return _fail(slot,"Cannot protect the staged checkpoint.")
 	if DirAccess.rename_absolute(pending,tmp)!=OK:
-		return _fail(slot,"Cannot stage checkpoint")
-	if primary_ok and DirAccess.rename_absolute(path,path+".bak")!=OK:
-		return _fail(slot,"Cannot rotate backup")
-	if DirAccess.rename_absolute(tmp,path)!=OK:
-		return _fail(slot,"Cannot commit snapshot")
+		return _fail(slot,"Cannot stage checkpoint.")
+	if scan.suffix=="" and not scan.data.is_empty() and DirAccess.rename_absolute(path,backup)!=OK:
+		return _fail(slot,"Cannot rotate backup.")
+	if _stop("rotation") or DirAccess.rename_absolute(tmp,path)!=OK:
+		return _fail(slot,"Cannot publish checkpoint. Review the available copies.")
+	if _stop("published"):
+		return _fail(slot,"Interrupted after publish.")
+	var check := _candidate(slot,path)
+	if check.is_empty() or check.progress.checkpoint_id!=draft.progress.checkpoint_id or _stop("before_cleanup"):
+		return _fail(slot,"Check the published copy before leaving.")
+	DirAccess.remove_absolute(delta)
 	save_completed.emit(slot)
 	return true
 
+func _summary(data: Dictionary) -> String:
+	var s: Dictionary = data.player_data.life
+	var label := "Noida" if s.has("sector") else "Islands"
+	var step := "Chapter %d/7" % s.sector.chapter if s.has("sector") else "%d/4 stamps" % s.stamps.size()
+	var shifts := "1 shift" if s.shifts==1 else "%d shifts" % s.shifts
+	return "%s • %s\n%s • %d credits • %s" % [label,data.player_data.name,step,data.money_system.cash,shifts]
+
+func describe(slot: int) -> Dictionary:
+	var result := _scan(slot)
+	var info := {"lock":result.lock,"saved":not result.data.is_empty(),"files":result.files,"summary":"","backup":false,"recover":false}
+	if result.lock!="":
+		info.summary = result.lock
+	elif info.saved:
+		info.summary = _summary(result.data)
+		info.recover = result.suffix!=""
+		info.backup = result.suffix!=".bak" and not _candidate(slot,_slot_path(slot)+".bak").is_empty()
+		if info.recover:
+			info.summary += "\nRecovery copy available."
+	else:
+		info.summary = "No readable save. Restore a file or confirm a new start." if info.files else "No journey saved yet."
+	return info
+
+func export_copy(slot: int, path: String) -> bool:
+	var scan := _scan(slot)
+	if scan.lock!="" or scan.data.is_empty():
+		return _fail(slot,scan.lock if scan.lock!="" else "No readable checkpoint.")
+	# The picker may have created a new zero-byte document. Never overwrite
+	# an existing backup or a private save path.
+	var full := ProjectSettings.globalize_path(path).simplify_path()
+	var root := ProjectSettings.globalize_path(directory).simplify_path().trim_suffix("/")+"/"
+	if path=="" or full.begins_with(root) or path.begins_with("res://"):
+		return _fail(slot,"Choose a new file outside game storage.")
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(path,FileAccess.READ)
+		if not f or f.get_length()!=0 or f.get_buffer(1).size()!=0:
+			return _fail(slot,"Choose a new filename. Existing file kept.")
+		f.close()
+	if not _write(path,_pack(scan.data)) or _candidate(slot,path).is_empty():
+		return _fail(slot,"Export failed. Check folder access and space.")
+	last_error = ""
+	return true
+
+func _token(slot: int) -> String:
+	var hashes := PackedStringArray()
+	for suffix in ["",".tmp",".bak",".pending"]:
+		var file: String = _slot_path(slot)+suffix
+		hashes.append(FileAccess.get_sha256(file) if FileAccess.file_exists(file) else "-")
+	return "|".join(hashes)
+
+func preview(slot: int, source: String) -> Dictionary:
+	cancel_preview()
+	var scan := _scan(slot)
+	if scan.lock!="":
+		_fail(slot,scan.lock)
+		return {}
+	var row := _inspect(source)
+	if row.has("lock") or not row.has("data"):
+		_fail(slot,row.get("lock","Damaged or incomplete file. Original kept."))
+		return {}
+	if not _fits(slot,row.data):
+		_fail(slot,"Wrong world. Choose a matching backup.")
+		return {}
+	_preview = {"slot":slot,"token":_token(slot),"data":row.data}
+	last_error = ""
+	return {"summary":_summary(row.data),"version":row.version}
+
+func cancel_preview() -> void:
+	_preview.clear()
+
+func confirm_restore(slot: int) -> bool:
+	if _preview.is_empty() or _preview.slot!=slot or _preview.token!=_token(slot):
+		cancel_preview()
+		return _fail(slot,"Save changed. Preview the file again.")
+	var data: Dictionary = _preview.data
+	cancel_preview()
+	return _commit(slot,data,true)
+
+func start_replacement(slot: int) -> bool:
+	return _commit(slot,_snapshot(),true)
+
+
 func load_game(slot: int = 0) -> bool:
-	var data := _best(slot)
+	last_error = ""
+	recovered = false
+	var scan := _scan(slot)
+	var data: Dictionary = scan.data
 	if data.is_empty():
-		return _fail(slot,"No readable checkpoint")
-	recovered = _candidate(slot,_slot_path(slot)).is_empty()
+		return _fail(slot,scan.lock if scan.lock!="" else "No readable checkpoint.")
+	recovered = scan.suffix!=""
 	GameManager.player_data = data.player_data
 	GameManager.world_seed = int(data.world_seed)
 	var state: Dictionary = GameManager.player_data.life
@@ -337,8 +559,10 @@ func list_saves() -> Array[Dictionary]:
 func delete_save(slot: int) -> bool:
 	if slot<0 or slot>=MAX_SLOTS:
 		return false
+	if _scan(slot).lock!="":
+		return false
 	var removed := false
-	for suffix in ["",".bak",".tmp",".pending"]:
+	for suffix in ["",".bak",".tmp",".pending",".regions"]:
 		var path: String = _slot_path(slot)+suffix
 		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)==OK:
 			removed = true

@@ -4,6 +4,25 @@
 
 [Android player guide](PLAYER-GUIDE.md) · [Fixes and QA](BUGS-AND-SOLUTIONS.md) · [Release notes](docs/ANDROID-RELEASE.md) · [Asset credits](ART-CREDITS.md)
 
+## World upgrade · P01 · 21 December 2026
+
+**Decision — isolated ARM64 test build.** Keep the published Noida installation in place. This branch uses a separate Android package. It has no access to the previous app’s private files.
+
+[Recovery design and tests](qa/p01/README.md) · [Android signing and APK verification](qa/p01/SIGNING.md) · [Player instructions](PLAYER-GUIDE.md)
+
+| Step | Work | Observed result |
+|---|---|---|
+| 87 | Inventory the frozen version 4 files | Five checkpoints per campaign opened, migrated and reopened. Migration preserved the original backup bytes. |
+| 88 | Identify worlds and player facts | Home ownership, bench repair credit and story events use stable IDs outside map coordinates. |
+| 89 | Add the version 5 reader | Version 2 and 3 island migrations remain covered. Newer saves and newer map revisions lock the affected slot. |
+| 90 | Interrupt the save writer | All 16 restart cases recovered a whole state. Short writes, blocked staging paths, a wrong-world primary, invalid drafts and stale restore previews were covered. |
+| 91 | Add the Backups screen | The Linux rendered UI test passed 91 assertions at 960 × 540. It uses a supplied file path for dialog callbacks. |
+| 92 | Rehearse an Android update | A disposable Android 9 x86_64 emulator package retained both saves across a same-key update. Android refused the other signer. See the signing record. |
+| 93 | Verify the branch | 117 resources, 1,575 gameplay assertions, five merchant tests and two recovery runs of 64 and 262 assertions passed. Including the private P00 files increases the second recovery run to 389. |
+| 94 | Package P01 | Signed and verified a non-debuggable ARM64 APK, version 0.5.0-p01, code 6. No player data, private keys or probe scripts are included. |
+
+The emulator tested the save systems in two dedicated Godot probe packages. The initial seed attempt failed to read a file from Android’s asset pack. Embedding the verified synthetic fixtures in the predecessor test script resolved that issue. Those fixtures were absent from the successor. Software rendering also reported GL shader errors during the emulator trial. P02 should investigate graphics separately. The emulator result establishes save continuity only. Physical ARM64 gameplay, Android document-provider behavior, thermal performance and production-key custody remain unverified.
+
 ## World upgrade · P00 · 17 December 2026
 
 [Playable reference and reproduction instructions](qa/p00/README.md) · [Original plan decisions](qa/p00/PLAN-CROSSWALK.md)
@@ -16,9 +35,9 @@
 | 85 | Check interrupted writes | All 24 simulated layouts selected the expected save or safely rejected unreadable data. |
 | 86 | Review the handoff | Assigned review roles and decisions to 64 planning files. P01 can begin with the frozen saves. Device testing and signing continuity remain open. |
 
-This branch adds test tools and documentation. The game, installer and release workflow remain unchanged.
+The P00 revision added only test tools and documentation.
 
-## Current release
+## Published 0.4.1 reference
 
 The Android player build is the only custom download. Documentation stays in Git. The 0.4.0 notes below record the earlier multi-platform work. The current installer uses package `co.lumineer.projectearth.noida`, version code 5 and version name `0.4.1-alpha`. Keep the earlier app installed. Its signing key was unavailable, so progress remains in that app.
 

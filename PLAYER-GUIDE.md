@@ -4,7 +4,19 @@
 
 Choose **Explore Noida** for Sector 63 or **Explore the islands** for the ferry adventure. Each world has its own character, wallet and save. You start with $500, two apples and two bottles of water. All $ amounts are fictional credits. The ₹5 and ₹10 finishes are previews. **Payments and cash withdrawals are disabled. Do not send money.**
 
-## Start playing
+## Project Earth P01 test build
+
+**Keep your old game installed.** The P01 test has its own app icon and two empty slots. It cannot automatically transfer the old app’s progress. The published 0.4.1 app has no backup export button. Do not clear its data or uninstall it. If you already have a compatible standalone save file you can import it into the matching P01 world.
+
+1. Install the ARM64 test APK and open **Project Earth P01**. Choose **Backups** on the title screen, then **Noida** or **Islands**.
+2. For a current journey, tap **Export a private copy**. Choose a new filename in a private folder. Wait for the confirmation that the file was checked. The JSON includes your character and progress. Keep it private.
+3. To bring a save back, tap **Choose a backup to restore**. Check both names, cash, shifts and the story chapter or island stamps. **Cancel** leaves everything unchanged. **Restore selected file** replaces only the selected world.
+4. After a mistake, use **Review previous checkpoint** before making more saves. Confirm the previous state, return to the title and choose **Continue**. Only one previous generation is kept automatically.
+5. If a newer version is required, keep the file and use a compatible app. If storage is full, free space and try saving again. Use **Copy diagnostic code** to report the problem without sharing the file.
+
+The P01 test signer is temporary. Export each world before trying a different build. The older release instructions below remain for players using Noida 0.4.1.
+
+## Start playing the published 0.4.1 release
 
 1. Open [the release page](https://github.com/LumineerCo/Project-Earth/releases/tag/v0.4.1-alpha) and choose [ProjectEarth-Noida-0.4.1-arm64.apk](https://github.com/LumineerCo/Project-Earth/releases/download/v0.4.1-alpha/ProjectEarth-Noida-0.4.1-arm64.apk). GitHub’s source archives are for developers.
 2. Keep Stories or Noida 0.4.0 installed to preserve that progress. This build uses a separate package and a one-time test certificate. It starts with empty slots. It cannot import data from an older app’s private storage.

@@ -101,6 +101,7 @@ func _rebuild() -> void:
 	_quality()
 	add_child(world)
 	world.construct(life)
+	_quality()
 	world.preview = not in_game
 	if not world.can_enter(life.pos,1.25 if life.state.driving else 0.42):
 		life.pos = life.point("dispatch")
@@ -340,6 +341,8 @@ func _use() -> void:
 		_push("stories")
 	elif life.closest() != "":
 		_push("site")
+	elif life.nearby_trail() != "":
+		_push("trail")
 	elif world.near_person() != "":
 		_report(life.talk(world.near_person()))
 	else:
@@ -501,7 +504,7 @@ func choose(command: String) -> void:
 				_review(slot)
 				return
 			_start(true)
-		"replay","metro_confirm","city","routes","climate","locals":
+		"replay","metro_confirm","city","routes","climate","locals","trail_guide","diagnostics":
 			_push(key)
 		"quality":
 			s.sector.quality = (s.sector.quality+1)%3
@@ -521,6 +524,9 @@ func choose(command: String) -> void:
 			_save()
 		"observe": _weather_request()
 		"transport": _travel(arg)
+		"trail_action":
+			if life.city and arg in ["observe","rest"] and ui.page=="trail":
+				_report(life.trail_action(arg))
 		"sector_action":
 			if life.city and arg in ["aid","auto","final","hub"]:
 				_report(life.district.act(life,arg))
@@ -792,6 +798,8 @@ func _use_photo(data: PackedByteArray) -> void:
 
 func _quality() -> void:
 	get_viewport().scaling_3d_scale = [0.68,0.85,1.0][int(life.state.sector.quality)] if life.city and in_game else 1.0
+	if world is SectorWorld and world.life != null:
+		world.apply_quality()
 
 func _travel(dest: String) -> void:
 	if not life.city or not Noida.TITLES.has(dest):

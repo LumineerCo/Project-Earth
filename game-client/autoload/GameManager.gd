@@ -28,7 +28,7 @@ signal game_saved()
 var current_state: GameState = GameState.BOOTING
 var player_data: Dictionary = {}
 var world_seed: int = 0
-var game_version: String = "0.5.0-p01"
+var game_version: String = "0.6.0-p02"
 var is_online: bool = false
 
 ## ──────────────────────────────────────────────

@@ -870,7 +870,86 @@ func test_sector() -> void:
 	expect(life.pos.distance_to(start)<=0.101 and life.pos.distance_to(start)>0.09,"Last battery units bound real distance")
 	expect(not life.state.driving and life.state.step==0 and game.velocity==Vector2.ZERO,"Battery exhaustion resets passenger and momentum")
 	game.ui.stick = Vector2.ZERO
+	await test_park_expansion()
 	SaveManager.delete_save(1)
+
+func test_park_expansion() -> void:
+	var world: SectorWorld = game.world
+	life.state.job = ""
+	life.state.step = 0
+	life.state.driving = false
+	life.pos = life.point("park")
+	world.last_position = life.pos
+	world.advance(0,Vector2.ZERO,0)
+	var t := WorldTime.get_total_seconds()
+	expect(life.trail_action("rest")=="Walk to the marked trail stop first." and WorldTime.get_total_seconds()==t,"P02 remote rest rejected")
+	expect(not world.can_enter(Noida.TRAIL.pond+Vector2(0,10),0.42),"P02 pond collision")
+	game._use()
+	await frame()
+	press("trail_guide")
+	await frame()
+	expect(game.ui.page=="trail_guide","P02 park to trail guide")
+	press("back")
+	await frame()
+	game._close()
+	var nav := AStarGrid2D.new()
+	nav.region = Rect2i(-200,0,74,68)
+	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	nav.update()
+	for x in range(nav.region.position.x,nav.region.end.x):
+		for y in range(nav.region.position.y,nav.region.end.y):
+			var cell := Vector2i(x,y)
+			nav.set_point_solid(cell,not world.can_enter(Vector2(cell)*2.0,1.15))
+	for key in Noida.TRAIL:
+		expect(world.can_enter(Noida.TRAIL[key],0.42),"P02 trail entry "+key)
+		var start := Vector2i((life.pos/2.0).round())
+		var end := Vector2i((Noida.TRAIL[key]/2.0).round())
+		var route := nav.get_id_path(start,end)
+		expect(not route.is_empty(),"P02 walkable route "+key)
+		for cell in route:
+			var off := Vector2(cell)*2.0-life.pos
+			world.move(off.normalized(),off.length())
+		world.advance(0,Vector2.ZERO,0)
+		expect(life.nearby_trail()==key,"P02 walk arrives "+key)
+		await frame()
+		press("use")
+		await frame()
+		expect(game.ui.page=="trail","P02 walking interaction "+key)
+		var before := WorldTime.get_total_seconds()
+		var money := MoneySystem.cash
+		if key=="pond":
+			var previous: int = life.state.birds.size()
+			press("trail_action/observe")
+			expect(life.state.birds.size()>=previous and life.state.birds.size()<=previous+1,"P02 shared journal")
+			expect(is_equal_approx(WorldTime.get_total_seconds()-before,3600),"P02 observation elapsed")
+		else:
+			PlayerStats.set_stat("energy",12)
+			PlayerStats.set_stat("stamina",10)
+			press("trail_action/rest")
+			expect(is_equal_approx(PlayerStats.get_stat("energy"),27) and is_equal_approx(PlayerStats.get_stat("stamina"),45),"P02 bounded rest")
+			expect(is_equal_approx(WorldTime.get_total_seconds()-before,1800),"P02 rest elapsed")
+		expect(MoneySystem.cash==money,"P02 no cash reward "+key)
+		await frame()
+		expect(game.ui.page=="","P02 action closes menu")
+		await capture("trail-"+key)
+	# Save remains v5. New destinations are physical coordinates, not new campaign IDs.
+	var at := life.pos
+	expect(game._save() and SaveManager.load_game(1) and life.pos.is_equal_approx(at),"P02 trail checkpoint remains compatible")
+	game.choose("settings")
+	await frame()
+	press("diagnostics")
+	await frame()
+	expect(game.ui.page=="diagnostics","P02 diagnostics button")
+	press("back")
+	await frame()
+	for tier in range(3):
+		life.state.sector.quality = (tier+2)%3
+		press("quality")
+		await frame()
+		expect(life.state.sector.quality==tier and is_equal_approx(world.camera.far,[155.0,205.0,248.0][tier]),"P02 quality camera "+str(tier))
+		world.advance(0,Vector2.ZERO,0)
+		expect(world.drops.multimesh.visible_instance_count==[110,260,410][tier],"P02 quality rain "+str(tier))
+	game.choose("close")
 
 func check_city_paths(world: SectorWorld) -> void:
 	# A conservative 2 m grid. Clear 1.15 m around every waypoint so that

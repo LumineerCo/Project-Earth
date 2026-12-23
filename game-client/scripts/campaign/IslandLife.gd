@@ -75,6 +75,34 @@ func closest() -> String:
 			result = key
 	return result
 
+func nearby_trail() -> String:
+	if not city or state.driving:
+		return ""
+	for key in Noida.TRAIL:
+		if pos.distance_to(Noida.TRAIL[key]) <= RADIUS:
+			return key
+	return ""
+
+func trail_action(action: String) -> String:
+	var site := nearby_trail()
+	if site == "pond" and action == "observe":
+		return observe_bird()
+	if site == "pavilion" and action == "rest":
+		WorldTime.game_time_seconds += 1800
+		PlayerStats.set_stat("stamina",PlayerStats.get_stat("stamina")+35)
+		PlayerStats.set_stat("energy",PlayerStats.get_stat("energy")+15)
+		return "Garden break • 30 minutes. Stamina and energy recovered."
+	return "Walk to the marked trail stop first."
+
+func observe_bird() -> String:
+	var birds: Array = data.wildlife[int(state.region)]
+	var bird: String = birds[floori(WorldTime.get_total_seconds() / 3600.0) % birds.size()]
+	if bird not in state.birds:
+		state.birds.append(bird)
+		PlayerStats.add_xp(40)
+	WorldTime.game_time_seconds += 3600
+	return "%s spotted • %d/%d in your field journal." % [bird, state.birds.size(),5 if city else 20]
+
 func weather() -> String:
 	if city:
 		return district.weather(state.sector)
@@ -353,13 +381,7 @@ func interact(place: String, action: String) -> String:
 			if MoneySystem.withdraw(mini(100, MoneySystem.bank_balance)):
 				return "Withdrawal complete."
 		["park","observe"]:
-			var birds: Array = data.wildlife[int(state.region)]
-			var bird: String = birds[floori(WorldTime.get_total_seconds() / 3600.0) % birds.size()]
-			if bird not in state.birds:
-				state.birds.append(bird)
-				PlayerStats.add_xp(40)
-			WorldTime.game_time_seconds += 3600
-			return "%s spotted • %d/%d in your field journal." % [bird, state.birds.size(),5 if city else 20]
+			return observe_bird()
 		["landmark","restore"]:
 			return stamp()
 		["dispatch","sail"]:

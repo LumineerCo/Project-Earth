@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 engine="${GODOT:-godot}"
 sdk="$(realpath "${ANDROID_HOME:?Set ANDROID_HOME}")"
 jdk="$(realpath "${JAVA_HOME:?Set JAVA_HOME}")"
-bt="$sdk/build-tools/36.0.0"
-templates="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable"
+bt="$sdk/build-tools/36.1.0"
+templates="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable"
 output="$(realpath -m "${1:?Supply the full output APK path}")"
 test ! -e "$output" || { echo "Choose an unused output path"; exit 1; }
 mkdir -p "$(dirname "$output")"
@@ -17,7 +17,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export XDG_CONFIG_HOME="$work/config"
 mkdir -p "$XDG_CONFIG_HOME/godot"
-cat > "$XDG_CONFIG_HOME/godot/editor_settings-4.7.tres" <<CONFIG
+cat > "$XDG_CONFIG_HOME/godot/editor_settings-4.8.tres" <<CONFIG
 [gd_resource type="EditorSettings" format=3]
 
 [resource]
@@ -33,7 +33,7 @@ if [[ -z "${PE_KEYSTORE:-}" ]]; then
     PE_KEYSTORE="$work/alpha.p12"
     "$jdk/bin/keytool" -genkeypair -storetype PKCS12 -keystore "$PE_KEYSTORE" \
       -storepass:env PE_KEY_PASSWORD -keypass:env PE_KEY_PASSWORD -alias earth \
-      -dname "CN=Project Earth P01 Test,O=LumineerCo,C=IN" \
+      -dname "CN=Project Earth P02 Test,O=LumineerCo,C=IN" \
       -validity 3650 -keyalg RSA -keysize 3072 -noprompt
 fi
 python3 tools/finalize_android.py "$work/game.apk" "$work/signed.apk" \

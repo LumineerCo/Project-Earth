@@ -12,6 +12,10 @@ const REGION := {"name":"Sector 63","host":"Asha","trade":"Transit coordinator",
 	"clinic":[-242,-197],"bank":[-260,112],"park":[-329,60],"landmark":[43,249]}}
 const TITLES := {"dispatch":"Metro desk","market":"Parts market","bank":"Local bank","home":"PG flat",
 	"terminal":"Electronic City","cafe":"Chai corner","park":"Green belt","clinic":"Health centre","garage":"EV workshop","landmark":"Tech hub"}
+# Fictional green-belt expansion inside the existing mapped park boundary.
+# Not new campaign IDs: prior v5 checkpoints and all existing routes remain valid.
+const TRAIL := {"pond":Vector2(-372,86),"pavilion":Vector2(-296,102)}
+const TRAIL_NAMES := {"pond":"Bird hide","pavilion":"Garden pavilion"}
 const LOCALS := ["Ravi","Anika","Deepak","Preeti","Iqbal","Nisha","Kabir","Meera"]
 const SEASONS := ["Summer","Monsoon","Autumn","Winter"]
 const DEFAULT := {"chapter":0,"start_day":0,"settled":0,"debt":0,"support":0,"earned":0,

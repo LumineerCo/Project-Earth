@@ -84,3 +84,6 @@ bash game-client/tools/verify.sh
 This checks content, engine import, resource loading, camera input and a simulated campaign. The [production record](PRODUCTION.md) includes export instructions, platform limits and the recovery procedure. The Android package is co.lumineer.projectearth.noida. Noida and the islands use separate save slots.
 
 This alpha has a reconstructed district in Noida, four fictional islands and local single-player saves. Apart from the owned Noida flat, buildings use exterior geometry and service menus. The larger shared world, online co-op, mod workshop and commercial launch remain in planning.
+
+## P02 · Green Belt Trail
+Version 0.6.0-p02 extends Noida's green belt with a bird hide and garden pavilion plus local graphics diagnostics and tiered camera, shadow and rain budgets. See [P02 production and verification](qa/p02/README.md). This test build has a separate Android package; previous saves can be imported as private backups.

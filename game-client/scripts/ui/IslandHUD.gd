@@ -255,6 +255,8 @@ func _hud() -> void:
 			action = "Complete stop"
 		elif life.story_running() and near==life.objective():
 			action = "Story • Continue"
+	elif life.nearby_trail()!="":
+		action = Noida.TRAIL_NAMES[life.nearby_trail()]
 	elif talk != "":
 		action = "Talk • "+talk
 
@@ -371,11 +373,11 @@ func _dialog() -> void:
 			else:
 				option("Sun shadows     /     "+toggle(s.shadows),"shadows")
 			option("Relaxed needs     /     "+("On" if s.assist else "Off"),"assist")
-			paragraph("Relaxed needs protects food, water and energy. Switch off shadows on slower devices. Auto-start links side stories after you finish the first one.")
+			paragraph("Relaxed needs protects food, water and energy. Eco reduces the camera range, shadow distance and rain density. Auto-start links side stories.")
 			if life.city:
-				pair("Compact HUD  /  "+toggle(s.sector.compact),"compact","Controls and help","guide")
+				pair("Compact HUD / "+toggle(s.sector.compact),"compact","Diagnostics","diagnostics")
 			else:
-				option("Controls and help","guide")
+				pair("Controls and help","guide","Diagnostics","diagnostics")
 		"phone":
 			frame("Phone","Level %d    /    %d XP    /    %d shifts    /    %d birds" % [PlayerStats.level,PlayerStats.total_xp,s.shifts,s.birds.size()])
 			label(Vector2(left+32,cursor+21),life.goal_text(),20,GOLD,574)
@@ -452,6 +454,35 @@ func _dialog() -> void:
 			option("Save and return to title","title")
 		"site":
 			_site(place)
+		"diagnostics":
+			frame("Graphics diagnostics","Live local readings • no personal data sent")
+			paragraph("Engine %s  /  %s
+FPS %d   •   Viewport %d × %d
+3D render scale %.0f%%" % [Engine.get_version_info().string,RenderingServer.get_current_rendering_method(),Engine.get_frames_per_second(),int(size.x),int(size.y),100.0*get_viewport().scaling_3d_scale])
+			paragraph("Per-frame objects %d  /  Draw calls %d
+Video memory %.1f MB (0 if unavailable)
+Camera range %.0f m" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.0,game.world.camera.far])
+			option("Controls and help","guide")
+		"trail_guide":
+			frame("Green Belt Trail","Walk from the Green belt • fictional nature extension")
+			paragraph("Follow the tan paths to the turquoise markers. The bird hide is west-southwest and the pavilion southeast. Watch birds at the pond and take a quiet garden break.")
+			for key in Noida.TRAIL:
+				label(Vector2(left+32,cursor+22),"%s • %.0f m from you" % [Noida.TRAIL_NAMES[key],life.pos.distance_to(Noida.TRAIL[key])],22,GOLD)
+				cursor += 48
+			option("Street map","map")
+		"trail":
+			var stop:=life.nearby_trail()
+			frame(Noida.TRAIL_NAMES.get(stop,"Green Belt Trail"),"Nature walk • offline activity")
+			if stop=="pond":
+				paragraph("Watch the pond from the deck. Add native birds to the existing field journal. No cash reward and no repeated XP for the same species.")
+				option("Observe birds • 1 hour","trail_action/observe",true)
+				option("Field journal","journal")
+			elif stop=="pavilion":
+				paragraph("Rest under the pavilion for 30 game minutes. Restore some stamina and energy. No meal or health recovery.")
+				option("Take a garden break","trail_action/rest",true)
+			else:
+				paragraph("Move closer to a trail marker.")
+			option("Trail guide","trail_guide")
 		"city","routes","climate","locals","bench": _city_dialog()
 		_: _extra_page()
 
@@ -552,6 +583,8 @@ func _site(place: String) -> void:
 			option("Watch birds for one hour","act/observe",true)
 			option("Adopt a companion","store")
 			option("View field journal","journal")
+			if life.city:
+				option("Explore Green Belt Trail","trail_guide")
 
 func toggle(on: bool) -> String:
 	return "On" if on else "Off"
@@ -748,6 +781,10 @@ func _city_map(rect: Rect2,big: bool) -> void:
 		draw_circle(pos,12 if big else 5,GOLD if life.target()==key else WHITE)
 		if big:
 			label(pos+Vector2(-12,6),str(i),16,INK,24,true)
+	for key in Noida.TRAIL:
+		var trail_pos: Vector2 = anchor+Noida.TRAIL[key]*m
+		if rect.grow(-7).has_point(trail_pos):
+			draw_arc(trail_pos,5 if big else 7,0,TAU,12,MINT,2)
 	var p := anchor+life.pos*m
 	var nose: Vector2 = game.world.heading(Vector2.UP)
 	draw_colored_polygon(PackedVector2Array([p+nose*14,p+nose.orthogonal()*7,p-nose.orthogonal()*7]),MINT)

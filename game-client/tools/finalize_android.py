@@ -19,7 +19,7 @@ if args.keystore and not os.environ.get("PE_KEY_PASSWORD"):
     parser.error("Set PE_KEY_PASSWORD for the release keystore")
 if args.output.exists() or args.apk.resolve() == args.output.resolve():
     parser.error("Choose an unused output path")
-# Godot 4.7.2 moves the themed icon to icon.xml, leaving the other
+# Godot 4.7.2/4.8 moves the themed icon to icon.xml, leaving the other
 # compiled resource-table entry pointing to a missing file.
 base = "res/mipmap-anydpi-v26/"
 path = base + "themed_icon.xml"
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if result.stderr or "native-code: 'arm64-v8a'" not in result.stdout:
         raise SystemExit(result.stderr or "Unexpected architecture")
     if args.keystore:
-        for value in ["name='co.lumineer.projectearth.p01'", "versionCode='6'", "versionName='0.5.0-p01'"]:
+        for value in ["name='co.lumineer.projectearth.p02'", "versionCode='7'", "versionName='0.6.0-p02'"]:
             if value not in result.stdout.splitlines()[0]:
                 raise SystemExit("Unexpected package or version")
         if "application-debuggable" in result.stdout:

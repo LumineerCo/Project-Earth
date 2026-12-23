@@ -26,6 +26,7 @@ func build_city(model: IslandLife) -> void:
 	_row()
 	_weather()
 	_street_details()
+	_park_expansion()
 	_footsteps()
 	lod_clock.resize(Noida.LOCALS.size())
 
@@ -148,6 +149,61 @@ func _row() -> void:
 					tree(loc)
 	flush(self)
 
+func _park_expansion() -> void:
+	# A compact fictional landscaped park; all new structures stay local to the
+	# existing green-belt footprint, with no new texture downloads.
+	var pond: Vector2 = Noida.TRAIL.pond
+	var pavilion: Vector2 = Noida.TRAIL.pavilion
+	var centre := life.point("park")
+	for end in [pond,pavilion]:
+		var delta: Vector2 = end-centre
+		var mid: Vector2 = (end+centre)/2.0
+		block(mid.x,0.057,mid.y,2.8,0.045,delta.length(), "#bcad85",atan2(delta.x,delta.y))
+	# Pond is deliberately non-walkable; the observation deck is outside it.
+	var water := pond+Vector2(0,10)
+	block(water.x,0.08,water.y,16.8,0.12,12.8,"#827b5c")
+	block(water.x,0.146,water.y,16,0.022,12,"#397e90")
+	walls.append(Rect2(water.x-8.4,water.y-6.4,16.8,12.8))
+	for j in range(-6,7,2):
+		block(water.x+j,0.162,water.y+float(j%3),1.3,0.02,0.08,"#98c8c0")
+	for side in [-1,1]:
+		for j in range(-4,5,2):
+			block(water.x+side*7.45,0.44,water.y+j,0.13,0.65,0.13,"#87925d")
+	block(pond.x,0.07,pond.y,5.6,0.08,3.9,"#b89869")
+	for side in [-1,1]:
+		block(pond.x+side*2.7,0.58,pond.y,0.16,1.0,0.16,"#66503b")
+		walls.append(Rect2(pond.x+side*2.7-0.08,pond.y-0.08,0.16,0.16))
+	signboard(Vector3(pond.x,2.17,pond.y+1.8),"BIRD HIDE",PI,0.008)
+	# Pavilion roof has four collision posts; entry, centre and benches remain walkable.
+	for dx in [-3.1,3.1]:
+		for dz in [-2.7,2.7]:
+			block(pavilion.x+dx,1.52,pavilion.y+dz,0.22,3,0.22,"#766245")
+			walls.append(Rect2(pavilion.x+dx-0.11,pavilion.y+dz-0.11,0.22,0.22))
+	block(pavilion.x,3.06,pavilion.y,7.0,0.28,6.1,"#a45d43")
+	block(pavilion.x,0.071,pavilion.y,6.8,0.09,5.7,"#c4ad8e")
+	for side in [-1,1]:
+		block(pavilion.x+side*2.1,0.5,pavilion.y+1.8,1.5,0.21,0.56,"#c89c60")
+		walls.append(Rect2(pavilion.x+side*2.1-0.75,pavilion.y+1.52,1.5,0.56))
+	signboard(Vector3(pavilion.x,2.55,pavilion.y-2.85),"GARDEN PAVILION",0,0.008)
+	for key in Noida.TRAIL:
+		var at: Vector2 = Noida.TRAIL[key]
+		var mark := cylinder(self,Vector3(at.x,0.15,at.y),0.8,0.03,"#48dcbe")
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(at.x+2.3,2.4,at.y-2.2)
+		lamp.light_color = Color("#ffdfae")
+		lamp.omni_range = 8
+		street_lights.append(lamp)
+		add_child(lamp)
+		block(lamp.position.x,1.2,lamp.position.z,0.10,2.4,0.10,"#465755")
+		walls.append(Rect2(lamp.position.x-0.05,lamp.position.z-0.05,0.10,0.10))
+	flush(self)
+
+func apply_quality() -> void:
+	var tier := int(life.state.sector.quality)
+	camera.far = [155.0,205.0,248.0][tier]
+	sun.directional_shadow_max_distance = [24.0,36.0,48.0][tier]
+
 func _weather() -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.009,0.32,0.009)
@@ -167,6 +223,7 @@ func _environment(_dt: float,p: Vector3) -> void:
 	var z := -25.0+clampf(offset-18,0,17)*12.7-clampf(9-offset,0,9)*22.1
 	train.position = Vector3(-588.31-0.063*z,6.82,z)
 	drops.visible = life.weather()=="Rain"
+	drops.multimesh.visible_instance_count = [110,260,410][int(life.state.sector.quality)]
 	drops.position = p-Vector3.UP*fmod(tick*12,5)
 	if last_rain!=drops.visible:
 		last_rain = drops.visible
@@ -271,7 +328,7 @@ func _people(dt: float,p: Vector3) -> void:
 		citizen.rotation.y = lerp_angle(citizen.rotation.y,facing,0.28)
 		Actors.pose(citizen,tick*5.4+i,moving*0.82,0,tick)
 	for i in birds.size():
-		var base := life.point("park" if i<4 else "cafe")
+		var base := Noida.TRAIL.pond if i<2 else life.point("park" if i<4 else "cafe")
 		var a := tick*0.38+i*1.9
 		birds[i].position = Vector3(base.x+sin(a)*7,4.9+sin(a*3),base.y+cos(a)*6)
 		birds[i].rotation.y = a+PI/2
